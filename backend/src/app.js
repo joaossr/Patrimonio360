@@ -31,6 +31,7 @@ export function createApp({
   const ALLOWED_ORIGINS = new Set([
     'https://patrimonio360-e4190.web.app',
     'https://patrimonio360-e4190.firebaseapp.com',
+    'https://meupatrimonio360.tech',
     'https://patrimonio360-hqka.onrender.com',
     ...extraOrigins,
   ]);
