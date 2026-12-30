@@ -3,76 +3,80 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="theme-color" content="#0c1015">
-    <meta name="color-scheme" content="dark">
     <meta name="referrer" content="no-referrer">
     <meta name="robots" content="noindex, nofollow">
     <title>Acessos · Patrimônio 360</title>
     <link rel="icon" href="/favicon.ico?v=3" sizes="any" />
     <link rel="icon" type="image/png" sizes="32x32" href="/assets/images/favicon-32.png?v=3" />
     <link rel="icon" type="image/png" sizes="192x192" href="/assets/images/favicon-192.png?v=3" />
-    <link rel="apple-touch-icon" href="/assets/images/apple-touch-gradient.png?v=3" />
+    <link rel="apple-touch-icon" href="/assets/icones/marca-iphone.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/assets/css/admin-v62.css">
+<meta name="color-scheme" content="light dark">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/css/pagina-v72.css?v=72">
+<link rel="stylesheet" href="/assets/css/admin-v72.css?v=72">
 </head>
-<body>
-<header class="adm-top">
-    <a class="adm-brand" href="/admin.html"><img src="/assets/images/logo-mark.png" alt="" width="34" height="34"><span>Patrimônio <b>360</b> · Acessos</span></a>
-    <div class="adm-user"><span id="admUser"></span><button type="button" class="adm-link" id="admLogout" hidden>Sair</button></div>
+<body class="nv adm">
+<div class="fundo b320" aria-hidden="true"></div>
+<header class="adm-top gl topo">
+    <a class="marca" href="/admin.html"><img src="/assets/images/logo-mark.png" alt="" width="40" height="40"><span>Patrimônio 360</span></a>
+    <div class="adm-user"><span id="admUser"></span><button type="button" class="bt q t" id="admLogout" hidden>Sair</button></div>
 </header>
 
 <main class="adm-main">
+    <h1>Acessos</h1>
     <p id="admStatus" class="adm-note" role="status">Carregando…</p>
-    <form id="pinForm" class="adm-card" autocomplete="off" hidden>
+    <form id="pinForm" class="adm-card cd" autocomplete="off" hidden>
         <h2>PIN de administrador</h2>
         <p class="adm-sub">Esta camada extra protege o painel mesmo se a senha da conta vazar.</p>
         <div class="adm-form">
             <label class="adm-wide">PIN<input id="pinInput" type="password" autocomplete="off" inputmode="text" maxlength="128" required></label>
-            <button class="adm-btn" id="pinBtn">Abrir painel</button>
+            <button class="bt p" id="pinBtn">Abrir painel</button>
         </div>
         <p id="pinError" class="adm-error" role="alert" hidden></p>
     </form>
 
     <div id="admApp" hidden>
-        <section class="adm-stats" aria-label="Resumo">
-            <div><small>Contas</small><b id="stUsers">—</b></div>
-            <div><small>Com acesso</small><b id="stActive">—</b></div>
-            <div><small>Compras pagas</small><b id="stPaid">—</b></div>
-            <div><small>Aguardando cadastro</small><b id="stWaiting">—</b></div>
-            <div><small>Reembolsos</small><b id="stRefund">—</b></div>
+        <section class="adm-stats gl kp" style="--w:150px" aria-label="Resumo">
+            <div><small>Contas</small><b id="stUsers">—</b><span>Cadastradas</span></div>
+            <div><small>Com acesso</small><b id="stActive">—</b><span>Ativas</span></div>
+            <div><small>Compras pagas</small><b id="stPaid">—</b><span>Pela Kiwify</span></div>
+            <div><small>Aguardando</small><b id="stWaiting">—</b><span>Falta criar a conta</span></div>
+            <div><small>Reembolsos</small><b id="stRefund">—</b><span>No total</span></div>
         </section>
 
-        <section class="adm-card" aria-labelledby="ofTitle">
-            <div class="adm-head"><h2 id="ofTitle">Página de oferta: o que as pessoas fazem</h2><button type="button" class="adm-link" id="reloadOferta">Atualizar</button></div>
-            <p class="adm-sub">Contagem anônima, sem cookie e sem identificar ninguém. Cada linha é um anúncio (<code>utm_content</code>); os últimos 30 dias somados.</p>
+        <div class="adm-duo">
+        <section class="adm-card cd" aria-labelledby="ofTitle">
+            <div class="adm-head"><h2 id="ofTitle">Página de oferta</h2><button type="button" class="adm-link" id="reloadOferta">Atualizar</button></div>
+            <p class="adm-sub">Contagem anônima dos últimos 30 dias</p>
             <div class="adm-table-wrap"><table class="adm-table"><thead><tr><th>Anúncio</th><th>Abriram</th><th>Viram o preço</th><th>Rolaram 50%</th><th>Rolaram 90%</th><th>Clicaram em comprar</th><th>Cliques ÷ abriram</th></tr></thead><tbody id="ofRows"></tbody></table></div>
-            <h3 class="adm-sub-h">Onde clicam e até onde chegam (todos os anúncios somados)</h3>
-            <div class="adm-table-wrap"><table class="adm-table"><thead><tr><th>O quê</th><th>Pessoas</th><th>% de quem abriu</th></tr></thead><tbody id="ofDetail"></tbody></table></div>
+            <details class="adm-det"><summary>Ver onde clicam e até onde chegam</summary>
+            <div class="adm-table-wrap"><table class="adm-table"><thead><tr><th>O quê</th><th>Pessoas</th><th>% de quem abriu</th></tr></thead><tbody id="ofDetail"></tbody></table></div></details>
             <p id="ofEmpty" class="adm-note" hidden>Ainda sem dados. Eles aparecem assim que alguém abrir a página de oferta pelo anúncio.</p>
             <p id="ofDays" class="adm-note" hidden></p>
         </section>
 
-        <section class="adm-card" aria-labelledby="genTitle">
-            <h1 id="genTitle">Liberar acesso por e-mail</h1>
-            <p class="adm-sub">As vendas da Kiwify liberam o acesso sozinhas. Use aqui para cortesia, suporte ou quando alguém comprou com outro e-mail. O acesso sai quando a pessoa criar a conta com este e-mail e confirmá-lo.</p>
+        <section class="adm-card cd" aria-labelledby="genTitle">
+            <h2 id="genTitle">Liberar acesso</h2>
+            <p class="adm-sub">Para cortesia, suporte ou compra feita com outro e-mail.</p>
             <form id="genForm" class="adm-form">
                 <label class="adm-wide">E-mail da pessoa<input id="genEmail" type="email" maxlength="254" placeholder="pessoa@email.com" autocomplete="off" required></label>
-                <button class="adm-btn" id="genBtn">Liberar acesso</button>
+                <button class="bt p" id="genBtn">Liberar acesso</button>
             </form>
             <p id="genError" class="adm-error" role="alert" hidden></p>
         </section>
+        </div>
 
-        <section class="adm-card" aria-labelledby="listTitle">
+        <section class="adm-card cd" aria-labelledby="listTitle">
             <div class="adm-head"><h2 id="listTitle">Compras e liberações</h2>
-                <div class="adm-filter" role="group" aria-label="Filtrar compras"><button type="button" data-f="all" class="active">Todas</button><button type="button" data-f="paid">Pagas</button><button type="button" data-f="refunded">Reembolsadas</button></div>
+                <div class="adm-filter sg" role="group" aria-label="Filtrar compras"><button type="button" data-f="all" class="active">Todas</button><button type="button" data-f="paid">Pagas</button><button type="button" data-f="refunded">Reembolsadas</button></div>
             </div>
             <div class="adm-table-wrap"><table class="adm-table"><thead><tr><th>E-mail</th><th>Origem</th><th>Atualizada</th><th>Situação</th><th></th></tr></thead><tbody id="keyRows"></tbody></table></div>
             <p id="listEmpty" class="adm-note" hidden>Nenhuma compra ainda.</p>
         </section>
 
-        <section class="adm-card" aria-labelledby="usersTitle">
+        <section class="adm-card cd" aria-labelledby="usersTitle">
             <div class="adm-head"><h2 id="usersTitle">Contas</h2><button type="button" class="adm-link" id="reloadAll">Atualizar</button></div>
             <div class="adm-table-wrap"><table class="adm-table"><thead><tr><th>Pessoa</th><th>Cadastro</th><th>Último acesso</th><th>Situação</th></tr></thead><tbody id="userRows"></tbody></table></div>
             <p id="usersEmpty" class="adm-note" hidden>Nenhuma conta ainda.</p>

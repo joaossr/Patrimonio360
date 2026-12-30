@@ -18,6 +18,9 @@
   const api = {
     isStandalone,
     isIOS: () => isIOS,
+    icons: window.p360Icone?.lista || [],
+    icon: () => window.p360Icone?.atual() || 'marca',
+    setIcon(s) { window.p360Icone?.usar(s); },
     canInstall: () => Boolean(deferredPrompt) && !isStandalone(),
     updateReady: () => Boolean(waitingWorker),
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },

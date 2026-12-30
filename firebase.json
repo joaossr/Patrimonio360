@@ -67,7 +67,7 @@
         ]
       },
       {
-        "source": "/@(dashboard|movimentacoes|receitas|despesas|calendario|contas|cartoes|orcamento|assinaturas|metas|reserva|investimentos|assistente|configuracoes|relatorios|simuladores|dados|mais|black)",
+        "source": "/@(dashboard|movimentacoes|receitas|despesas|calendario|contas|cartoes|orcamento|assinaturas|metas|reserva|investimentos|assistente|configuracoes|relatorios|simuladores|dados|mais)",
         "headers": [
           {
             "key": "Cache-Control",
@@ -129,7 +129,7 @@
         ]
       },
       {
-        "source": "manifest.webmanifest",
+        "source": "**/*.webmanifest",
         "headers": [
           {
             "key": "Content-Type",

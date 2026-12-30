@@ -1,27 +1,19 @@
 <!doctype html>
 <html lang="pt-BR">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#111315" />
-  <title>Sem conexão · Patrimônio 360</title>
-  <style>
-    :root{color-scheme:dark}
-    *{box-sizing:border-box}
-    body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:24px;background:#0c0f12;color:#eef2f7;font:16px/1.5 Inter,system-ui,-apple-system,Segoe UI,sans-serif;text-align:center}
-    main{max-width:360px}
-    img{width:84px;height:84px;border-radius:22px;margin-bottom:18px}
-    h1{margin:0 0 8px;font-size:1.35rem}
-    p{margin:0 0 22px;color:#9aa6b6}
-    a{display:inline-block;padding:13px 22px;border-radius:14px;background:linear-gradient(135deg,#1f9bff,#8a5bff,#d24bff);color:#fff;font-weight:700;text-decoration:none}
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Sem conexão · Patrimônio 360</title>
+<style>
+:root{color-scheme:light dark;--bg:#F3F4FA;--c:rgba(250,250,255,.9);--i:#15161D;--a:#3454E0;--b:rgba(255,255,255,.9);--am:#855000;--as:#FDF0D6}
+@media(prefers-color-scheme:dark){:root{--bg:#08080F;--c:rgba(24,24,36,.92);--i:#F3F4F9;--a:#4766F0;--b:rgba(255,255,255,.17);--am:#F4C36B;--as:#33270F}}
+*{box-sizing:border-box}body{margin:0;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;padding:40px 16px;color:var(--i);font:15px/1.45 Geist,-apple-system,"Segoe UI",sans-serif;text-align:center;background:radial-gradient(90% 60% at 90% 0,rgba(232,85,159,.55),transparent 70%),radial-gradient(90% 60% at 10% 10%,rgba(58,91,234,.5),transparent 70%),radial-gradient(80% 50% at 50% 100%,rgba(15,163,184,.35),transparent 70%),var(--bg)}
+.m{display:flex;align-items:center;gap:11px;font-size:19px;font-weight:640}main{width:min(560px,100%);display:flex;flex-direction:column;align-items:center;gap:18px;padding:36px 24px;border:1px solid var(--b);border-radius:36px;background:var(--c)}h1{margin:0;font-size:30px;line-height:1.1;letter-spacing:-.035em;font-weight:600}p{margin:0}.t{width:68px;height:68px;border-radius:22px;display:grid;place-items:center;background:var(--as);color:var(--am)}a{width:100%;min-height:52px;display:grid;place-items:center;border-radius:99px;background:var(--a);color:#fff;font-weight:550;text-decoration:none}
+</style>
 </head>
 <body>
-  <main>
-    <img src="assets/images/pwa-192.png" alt="" width="84" height="84" />
-    <h1>Você está sem conexão</h1>
-    <p>O Patrimônio 360 precisa de internet para sincronizar. Quando a conexão voltar, seus dados continuam seguros na sua conta.</p>
-    <a href="./">Tentar novamente</a>
-  </main>
+<div class="m"><img src="/assets/icones/marca-192.png" alt="" width="40" height="40" style="border-radius:10px">Patrimônio 360</div>
+<main><span class="t"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18M8.500 15.500a5 5 0 0 1 6 -.500M5 12a10 10 0 0 1 4.500-2.600M2 8.500a15 15 0 0 1 4-2.600M19 12a10 10 0 0 0-3.500-2.200M22 8.500A15 15 0 0 0 10.500 5M12 19.500h.01"/></svg></span><h1>Você está sem conexão</h1><p>O Patrimônio 360 precisa de internet para sincronizar. Seus dados continuam seguros na sua conta.</p><a href="./">Tentar novamente</a></main>
 </body>
 </html>
