@@ -67,7 +67,7 @@
         ]
       },
       {
-        "source": "/@(dashboard|movimentacoes|receitas|despesas|calendario|contas|cartoes|orcamento|assinaturas|metas|reserva|investimentos|assistente|configuracoes|relatorios|simuladores|dados)",
+        "source": "/@(dashboard|movimentacoes|receitas|despesas|calendario|contas|cartoes|orcamento|assinaturas|metas|reserva|investimentos|assistente|configuracoes|relatorios|simuladores|dados|mais|black)",
         "headers": [
           {
             "key": "Cache-Control",

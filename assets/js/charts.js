@@ -2,7 +2,7 @@
 // Nítidos em telas de alta densidade, com as cores do tema, rótulos que não se sobrepõem
 // e dica (tooltip) ao passar o mouse ou tocar.
 
-export const PALETTE = ['#4c8dff', '#8b5cf6', '#22c08a', '#f5a524', '#ef5b6b', '#14b8c4', '#e05ab8', '#7c8cff'];
+export const PALETTE = ['#3A5BEA', '#0FA3B8', '#9A63EE', '#E8559F', '#F0A23A', '#7FA8FF', '#2F9270', '#C3B2F7'];
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 export const money = v => brl.format(Number(v || 0));
 // Rótulos vêm dos dados do usuário (nomes de categorias): sempre escapados antes de ir para o HTML do tooltip.

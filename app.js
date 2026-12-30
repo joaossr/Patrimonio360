@@ -38,7 +38,7 @@ const nav = [
   ['dashboard','dashboard','Dashboard'],['receitas','income','Receitas'],['despesas','expense','Despesas'],['movimentacoes','transfer','Movimentações'],
   ['contas','bank','Contas bancárias'],['cartoes','card','Cartões de crédito'],['orcamento','budget','Orçamento mensal'],['calendario','calendar','Calendário'],
   ['assinaturas','repeat','Assinaturas'],['metas','target','Metas'],['reserva','shield','Reserva de emergência'],['investimentos','invest','Investimentos'],
-  ['assistente','sparkles','IA Financeira'],['configuracoes','settings','Configurações']
+  ['assistente','sparkles','IA Financeira'],['configuracoes','settings','Configurações'],['mais','more','Mais'],['black','crown','Cartão Black']
 ];
 
 function save(){
@@ -185,42 +185,55 @@ function hubTabs(){
   const hub=hubOf(state.page);if(!hub||hub[3].length<2)return '';
   return `<nav class="page-tabs" aria-label="${escapeHTML(hub[2])}">${hub[3].map(([p,l])=>`<button class="page-tab ${p===state.page?'active':''}" data-page="${p}" ${p===state.page?'aria-current="page"':''}>${l}</button>`).join('')}</nav>`;
 }
+// Valor livre do mês: o que entrou menos o que já foi lançado como saída (mesma conta do "Resultado").
+function freeInfo(month=state.selectedMonth){
+  const now=new Date(),cur=now.toLocaleDateString('en-CA').slice(0,7),income=total('income',month),expenses=total('expense',month),free=income-expenses;
+  const last=new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),0).getDate(),days=month===cur?last-now.getDate()+1:0;
+  return {income,expenses,free,last,days,perDay:days>0&&free>0?free/days:0,used:income>0?expenses/income*100:0,isCurrent:month===cur};
+}
 function shell(content){
-  const hidden=state.hideValues,pend=pendingCount(),dark=state.theme==='dark';
-  const groups=[[0,3],[3,6],[6,7]];
+  const hidden=state.hideValues,pend=pendingCount(),dark=state.theme==='dark',cur=new Date().toLocaleDateString('en-CA').slice(0,7),fr=freeInfo(cur);
   const avatar=safeImage(state.profilePhoto)?`<img src="${escapeHTML(state.profilePhoto)}" alt="">`:escapeHTML(userInitials());
   const curHub=hubOf(state.page);
-  const item=([p,ic,label])=>{const on=curHub&&curHub[0]===p||state.page===p;return `<button class="nav-item ${on?'active':''}" data-page="${p}" ${on?'aria-current="page"':''} data-tip="${label}" aria-label="${label}"><span class="nav-icon">${icon(ic,{size:22})}</span><span class="nav-text">${label}</span></button>`;};
-  return `<div class="app-shell rail-layout ${hidden?'blur-values':''}">
-    <aside class="sidebar" id="sidebar">
-      <div class="brand"><img class="brand-logo" src="/assets/images/logo-mark.png" alt="Patrimônio 360" width="38" height="38"><div><h1>Patrimônio 360</h1><span>Gestão financeira</span></div></div>
-      <button class="rail-add" id="railNewTx" data-tip="Nova movimentação" aria-label="Nova movimentação">${icon('plus',{size:22})}<span class="nav-text">Nova movimentação</span></button>
-      <nav class="menu" aria-label="Menu principal">
-        ${groups.map(([a,b])=>`<div class="nav-group">${NAV_HUBS.slice(a,b).map(item).join('')}</div>`).join('')}
-      </nav>
-      <div class="sidebar-footer">
-        <div class="sidebar-user"><div class="avatar">${avatar}</div><div><strong>${escapeHTML(userName())}</strong><small>${escapeHTML(currentUser?.email||'Plano pessoal')}</small></div></div>
-        <div class="rail-actions">${item(['configuracoes','settings','Configurações'])}<button class="nav-item rail-btn" id="themeBtn" data-tip="${dark?'Tema claro':'Tema escuro'}" aria-label="${dark?'Usar tema claro':'Usar tema escuro'}"><span class="nav-icon">${icon(dark?'sun':'moon',{size:22})}</span><span class="nav-text">${dark?'Tema claro':'Tema escuro'}</span></button><button class="nav-item rail-btn rail-logout" id="logoutBtn" data-tip="Sair" aria-label="Sair da conta"><span class="nav-icon">${icon('logout',{size:22})}</span><span class="nav-text">Sair</span></button></div>
+  const item=([p,ic,label])=>{const on=curHub&&curHub[0]===p;return `<button class="vx-nl ${on?'on':''}" data-go="${p}" ${on?'aria-current="page"':''}>${icon(ic,{size:20})}<span>${label}</span></button>`;};
+  const tabs=[['dashboard','dashboard','Início'],['movimentacoes','transfer','Movimentos'],['__new','plus','Novo'],['orcamento','budget','Orçamento'],['mais','more','Mais']];
+  const tabOn=['dashboard','movimentacoes','orcamento'].includes((curHub||[])[0])?curHub[0]:'mais';
+  return `<div class="vx ${hidden?'blur-values':''}">
+    <div class="vx-opal ${state.page==='dashboard'?'is-home':''}" aria-hidden="true"></div>
+    <aside class="vx-side vx-glass" aria-label="Menu">
+      <button class="vx-brand" data-go="dashboard" aria-label="Patrimônio 360, ir para o Início"><img src="/assets/images/logo-mark.png" alt="" width="36" height="36"><span><strong>Patrimônio 360</strong><small>Gestão financeira</small></span></button>
+      <button class="vx-bt is-primary vx-new" id="railNewTx">${icon('plus',{size:18})}Nova movimentação</button>
+      <nav class="vx-nav" aria-label="Menu principal">${NAV_HUBS.map(item).join('')}</nav>
+      <div class="vx-side-foot">
+        <div class="vx-free"><small>${fr.free<0?'Passou do que entrou em ':'Livre até '+fr.last+' de '}${escapeHTML(monthLabelOf(cur,{month:'long'}))}</small><strong class="${fr.free<0?'is-neg':''}">${money(Math.abs(fr.free))}</strong>${fr.perDay>0?`<small>${money(fr.perDay)} por dia</small>`:''}</div>
+        <div class="user-menu vx-user"><div class="user-dropdown" id="userDropdown" role="menu" hidden><div class="user-dropdown-head"><span class="avatar">${avatar}</span><div><strong>${escapeHTML(userName())}</strong><small>${escapeHTML(currentUser?.email||'')}</small></div></div><button role="menuitem" data-user-go="user">${icon('user',{size:18})} Meu perfil</button><button role="menuitem" data-go="black">${icon('crown',{size:18})} Cartão Black</button><button role="menuitem" data-user-go="palette">${icon('palette',{size:18})} Aparência</button><button role="menuitem" data-user-go="report">${icon('report',{size:18})} Relatórios</button><button role="menuitem" data-user-go="calculator">${icon('calculator',{size:18})} Simuladores</button><button role="menuitem" data-user-go="database">${icon('database',{size:18})} Backup e dados</button><button role="menuitem" data-user-go="${escapeHTML(settingsTab)}">${icon('settings',{size:18})} Todos os ajustes</button><hr><button role="menuitem" class="danger" id="userLogout">${icon('logout',{size:18})} Sair</button></div>
+          <button class="vx-nl ${state.page==='configuracoes'?'on':''}" id="userMenuBtn" aria-haspopup="menu" aria-expanded="false" aria-label="Sua conta e ajustes"><span class="avatar">${avatar}</span><span>${escapeHTML(userName().split(' ').slice(0,2).join(' '))}</span>${icon('settings',{size:18})}</button></div>
       </div>
     </aside>
-    <main class="main">
-      <header class="topbar"><div class="top-left"><button class="icon-btn mobile-menu" id="menuBtn" aria-label="Abrir menu" aria-controls="sidebar" aria-expanded="false">${icon('menu')}</button><div class="search" role="search">${icon('search',{size:18})}<input id="globalSearch" type="search" placeholder="Pesquisar movimentações..." aria-label="Pesquisar movimentações" autocomplete="off" /></div></div>
-      <div class="top-actions"><button class="icon-btn" id="hideBtn" title="${hidden?'Mostrar valores':'Ocultar valores'}" aria-label="${hidden?'Mostrar valores':'Ocultar valores'}" aria-pressed="${hidden}">${icon(hidden?'eyeOff':'eye')}</button><button class="icon-btn commitments-btn" id="quickBtn" title="Notificações" aria-label="Notificações${pend?`: ${pend} pendente(s)`:''}">${icon('bell')}${pend?`<b class="notif-dot">${pend>9?'9+':pend}</b>`:''}</button>
-        <div class="user-menu"><button class="user-chip" id="userMenuBtn" aria-haspopup="menu" aria-expanded="false"><span class="avatar">${avatar}</span><span class="user-chip-text"><strong>${escapeHTML(userName().split(' ').slice(0,2).join(' '))}</strong><small>Plano pessoal</small></span>${icon('chevronDown',{size:16})}</button>
-          <div class="user-dropdown" id="userDropdown" role="menu" hidden><div class="user-dropdown-head"><span class="avatar">${avatar}</span><div><strong>${escapeHTML(userName())}</strong><small>${escapeHTML(currentUser?.email||'')}</small></div></div><button role="menuitem" data-user-go="user">${icon('user',{size:18})} Meu perfil</button><button role="menuitem" data-user-go="palette">${icon('palette',{size:18})} Aparência</button><button role="menuitem" data-user-go="report">${icon('report',{size:18})} Relatórios</button><button role="menuitem" data-user-go="database">${icon('database',{size:18})} Backup e dados</button><button role="menuitem" data-user-go="lock">${icon('lock',{size:18})} Segurança</button><hr><button role="menuitem" class="danger" id="userLogout">${icon('logout',{size:18})} Sair</button></div>
-        </div></div></header>
+    <main class="main vx-main">
+      <header class="vx-top"><div class="vx-title"></div><div class="vx-acts"><div class="vx-month"></div><button class="vx-ib" id="searchBtn" aria-label="Pesquisar movimentações" title="Pesquisar">${icon('search')}</button><button class="vx-ib" id="hideBtn" title="${hidden?'Mostrar valores':'Ocultar valores'}" aria-label="${hidden?'Mostrar valores':'Ocultar valores'}" aria-pressed="${hidden}">${icon(hidden?'eyeOff':'eye')}</button><button class="vx-ib" id="themeBtn" title="${dark?'Tema claro':'Tema escuro'}" aria-label="${dark?'Usar tema claro':'Usar tema escuro'}">${icon(dark?'sun':'moon')}</button><button class="vx-ib" id="quickBtn" title="Avisos" aria-label="Avisos${pend?`: ${pend} pendente(s)`:''}">${icon('bell')}${pend?`<b>${pend>9?'9+':pend}</b>`:''}</button></div></header>
+      <div class="vx-sub"></div>
       <div class="sync-banner" id="syncBanner" role="status" hidden></div>
       ${content}
     </main>
-    <nav class="bottom-nav" aria-label="Navegação rápida">
-      ${[['dashboard','dashboard','Início'],['movimentacoes','transfer','Movimentos'],['__new','plus','Novo'],['orcamento','budget','Orçamento'],['configuracoes','settings','Ajustes']].map(([p,i,l])=>{if(p==='__new')return `<button class="bottom-nav-add" id="bottomNewTx" aria-label="Nova movimentação">${icon('plus',{size:26})}</button>`;const on=p==='configuracoes'?state.page===p:(hubOf(state.page)||[])[0]===p;return `<button class="bottom-nav-item ${on?'active':''}" data-page="${p}" ${on?'aria-current="page"':''}>${icon(i,{size:22})}<span>${l}</span></button>`;}).join('')}
-    </nav>
+    <nav class="vx-tab vx-glass" aria-label="Navegação principal">${tabs.map(([p,i,l])=>p==='__new'?`<button class="vx-tab-add" id="bottomNewTx" aria-label="Nova movimentação"><span>${icon('plus',{size:24})}</span></button>`:`<button class="${tabOn===p?'on':''}" data-go="${p}" ${tabOn===p?'aria-current="page"':''}>${icon(i,{size:22})}<span>${l}</span></button>`).join('')}</nav>
   </div>`;
+}
+// Leva o título, o mês, as abas e as ações da página para o cabeçalho novo (as páginas continuam escrevendo ".page-header").
+function placeHeader(){
+  const ph=$('.page > .page-header'),title=$('.vx-title'),sub=$('.vx-sub'),mn=monthNavigator(),tabs=hubTabs();
+  if(ph){const t=ph.firstElementChild;if(t){while(t.firstChild)title.append(t.firstChild);t.remove();}}
+  if(!title.childElementCount)title.innerHTML=`<h2>${escapeHTML(pageTitle())}</h2>`;
+  $('.vx-month').innerHTML=mn;
+  if(tabs)sub.insertAdjacentHTML('beforeend',tabs);
+  if(ph){const rest=document.createElement('div');rest.className='vx-page-acts';while(ph.firstChild)rest.append(ph.firstChild);if(rest.childElementCount)sub.append(rest);ph.remove();}
+  if(!sub.childElementCount)sub.remove();
 }
 // Menu do usuário no topo (perfil, aparência, relatórios, backup, segurança, sair).
 function bindUserMenu(){
   const rn=$('#railNewTx');if(rn)rn.onclick=()=>{window.P360MobileNavigation?.close();openTransactionModal(state.page==='receitas'?{type:'income'}:state.page==='despesas'?{type:'expense'}:{});};
   $$('.page-tab').forEach(b=>b.onclick=()=>goTo(b.dataset.page));
+  const sb=$('#searchBtn');if(sb)sb.onclick=()=>{goTo('movimentacoes');$('#txSearch')?.focus();};
   const btn=$('#userMenuBtn'),dd=$('#userDropdown');if(!btn||!dd)return;
   const close=()=>{dd.hidden=true;btn.setAttribute('aria-expanded','false');};
   btn.onclick=e=>{e.stopPropagation();const open=dd.hidden;dd.hidden=!open;btn.setAttribute('aria-expanded',String(open));};
@@ -242,7 +255,8 @@ function aiInsightStrip(){
   if(!list.length)return '';
   const health=list.find(i=>/^Saúde/.test(i.title)),items=list.filter(i=>i!==health).slice(0,3);
   const score=health?Number((health.title.match(/(\d+)\/100/)||[])[1]||0):null;
-  return `<div class="ai-strip" role="region" aria-label="Insights da IA"><div class="ai-strip-head"><span class="ai-insight-badge">${icon('sparkles',{size:18})}</span><div><strong>Insights da IA</strong><small>${score!=null?`Saúde financeira ${score}/100`:'Com base no seu histórico'}</small></div></div><div class="ai-strip-items">${items.map(i=>`<button class="ai-strip-item lvl-${escapeHTML(i.level)}" data-ask="${escapeHTML(i.ask)}" title="${escapeHTML(i.text)}"><i aria-hidden="true"></i><span class="ai-full"><strong>${escapeHTML(i.title)}</strong><small>${escapeHTML(i.text)}</small></span><span class="ai-short">${escapeHTML(shortInsight(i))}</span></button>`).join('')||'<span class="ai-strip-empty">Nenhum ponto de atenção no mês. 👏</span>'}</div><button class="ai-strip-cta" data-go="assistente">Conversar ${icon('chevronRight',{size:16})}</button></div>`;
+  const tone={danger:'p',warning:'a',warn:'a',success:'k',good:'k',ok:'k'};
+  return `<section class="vx-cd vx-ai" aria-label="O que a IA percebeu"><div class="vx-h"><div class="vx-r"><span class="vx-orb">${icon('sparkles',{size:22})}</span><div><h3>O que a IA percebeu</h3><span>${score!=null?`Saúde financeira ${score} de 100`:'Com base no seu histórico'}</span></div></div><button class="vx-bt" data-go="assistente">${icon('sparkles',{size:17})}Conversar</button></div><div class="vx-ai-items">${items.map(i=>`<button data-ask="${escapeHTML(i.ask)}"><span class="vx-tl ${tone[i.level]||'b'}">${icon(/Orçamento/.test(i.title)?'budget':/vencid/i.test(i.title)?'alert':/Previsão/.test(i.title)?'invest':/recorrente/i.test(i.title)?'repeat':'sparkles',{size:18})}</span><span><strong>${escapeHTML(i.title)}</strong><small class="money-text">${escapeHTML(i.text)}</small></span></button>`).join('')||'<p class="muted">Nenhum ponto de atenção no mês.</p>'}</div></section>`;
 }
 function safeImage(src){return typeof src==='string'&&/^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$/.test(src);}
 // Contador do sino: vencidos + o que vence dentro da antecedência escolhida + faturas abertas do mês.
@@ -265,43 +279,129 @@ function distributionPlan(){
 }
 function distributionActual(id){return monthTransactions().filter(t=>t.type==='expense'&&((t.distributionType||'fixed')===id||(id==='investment'&&String(t.category||'').toLowerCase()==='investimentos')||(id==='leisure'&&String(t.category||'').toLowerCase()==='lazer'))).reduce((a,t)=>a+Number(t.value||0),0);}
 function accountMonthStats(a){const entries=accountLedgerEntries(a.name,state.selectedMonth);return {income:entries.filter(e=>e.type==='income').reduce((sum,e)=>sum+e.value,0),expense:entries.filter(e=>e.type==='expense').reduce((sum,e)=>sum+e.value,0)};}
+const CAT_TILE=[[/moradia|aluguel|casa pr|condom/i,'home','b'],[/aliment|mercado|restaur|lanche|padaria/i,'food','a'],[/sa[uú]de|farm|academia/i,'heart','p'],[/transp|combust|carro|uber|gasolina/i,'car','v'],[/contas da casa|energia|luz|[aá]gua|internet/i,'bolt','a'],[/lazer|cinema|viagem|show/i,'ticket','p'],[/educa|curso|escola|livro/i,'school','v'],[/assinatura|streaming/i,'repeat','b'],[/invest|reserva|dividend|rendiment/i,'invest','k'],[/sal[aá]rio|renda|freela|recebi/i,'income','k'],[/cart[aã]o|fatura/i,'card','b'],[/compras|roupa|presente/i,'gift','v'],[/telefone|celular/i,'phone','b']];
+function catTile(t){const c=String(t.category||''),hit=CAT_TILE.find(([re])=>re.test(c));const [i,k]=hit?[hit[1],hit[2]]:t.type==='income'?['income','k']:['tag','n'];return `<span class="vx-tl ${k}">${icon(i,{size:20})}</span>`;}
+function ringSvg(p,s,th,center,color='var(--vac)'){const r=(s-th)/2,c=2*Math.PI*r,v=Math.min(1,Math.max(0,p/100));return `<span class="vx-ring" style="width:${s}px;height:${s}px"><svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" aria-hidden="true"><circle cx="${s/2}" cy="${s/2}" r="${r}" fill="none" stroke="var(--vtrack)" stroke-width="${th}"/>${v>0?`<circle cx="${s/2}" cy="${s/2}" r="${r}" fill="none" stroke="${color}" stroke-width="${th}" stroke-linecap="round" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c*(1-v)).toFixed(1)}"/>`:''}</svg><span>${center}</span></span>`;}
+const homeHead=(title,sub,go,label)=>`<div class="vx-h"><div><h3>${title}</h3>${sub?`<span>${sub}</span>`:''}</div>${go?`<button class="vx-lk" data-go="${go}">${label}</button>`:''}</div>`;
 function dashboard(){
-  const income=total('income',state.selectedMonth),expenses=total('expense',state.selectedMonth),aportes=monthTransactions().filter(t=>t.type==='expense'&&['reserve','investment'].includes(t.allocationType)).reduce((a,t)=>a+Number(t.value||0),0),result=income-expenses;
-  const monthLabel=monthLabelOf(state.selectedMonth);
-  const recent=monthTransactions().slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,6),catSpend=categoryTotalsForMonth(),distPlan=distributionPlan();
-  const count=(fn)=>monthTransactions().filter(fn).length;
-  return `<section class="page dashboard-page">
-    <div class="page-header"><div><h2>${greeting()}, ${escapeHTML(userName().split(' ')[0])} 👋</h2><p>Resumo da sua vida financeira em ${monthLabel}.</p></div></div>
+  const month=state.selectedMonth,ml=monthLabelOf(month),income=total('income'),expenses=total('expense'),result=income-expenses;
+  const aportes=monthTransactions().filter(t=>t.type==='expense'&&['reserve','investment'].includes(t.allocationType)).reduce((a,t)=>a+Number(t.value||0),0);
+  const recent=monthTransactions().slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,6),cats=categoryTotalsForMonth();
+  const count=type=>{const n=monthTransactions().filter(t=>t.type===type).length;return `${n} ${n===1?'registro':'registros'}`;};
+  const names=(state.accounts||[]).map(a=>a.name),where=!names.length?'Nenhuma conta cadastrada':names.length<=2?names.join(' e '):`${names.length} contas`;
+  const today=capitalize(new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'}));
+  const stat=(l,v,foot,ic,k)=>`<div><span class="vx-tl ${k}">${icon(ic,{size:20})}</span><div><small>${l}</small><strong>${money(v)}</strong><em>${foot}</em></div></div>`;
+  return `<section class="page vx-home">
+    <div class="page-header"><div><h2>${greeting()}, ${escapeHTML(userName().split(' ')[0])}</h2><p>${today}</p></div></div>
+    <section class="vx-hero vx-glass" aria-label="Resumo do mês"><div class="vx-hero-top"><div><span>Saldo em contas</span><strong class="vx-bal">${money(accountBalance())}</strong><small>${escapeHTML(where)}</small></div>${homeFree()}</div>
+      <div class="vx-stats">${stat('Entradas',income,count('income'),'income','k')}${stat('Saídas',expenses,count('expense'),'expense','p')}${stat('Aportes',aportes,'Reserva e carteira','invest','b')}${stat('Resultado',result,result>=0?'Fluxo positivo':'Fluxo negativo','report','v')}</div></section>
+    <nav class="vx-quick" aria-label="Ações rápidas"><button data-quick="income">${icon('income',{size:21})}Receita</button><button data-quick="expense">${icon('expense',{size:21})}Despesa</button><button data-go="investimentos">${icon('invest',{size:21})}Investir</button><button data-go="metas">${icon('target',{size:21})}Metas</button></nav>
     ${onboardingCard()}
-    ${mobileHero(income,expenses,result,aportes)}
-    <div class="grid kpi-grid kpi-5">${kpi('Saldo em contas',accountBalance(),`${state.accounts.length} conta(s)`,'neutral','wallet')}${kpi('Entradas',income,`${count(t=>t.type==='income')} registro(s)`,'positive','income')}${kpi('Saídas',expenses,`${count(t=>t.type==='expense')} registro(s)`,'negative','expense')}${kpi('Aportes',aportes,'Reserva e investimentos','neutral','invest')}${kpi('Resultado do mês',result,result>=0?'Fluxo positivo':'Fluxo negativo',result>=0?'positive':'negative','report')}</div>
-    <div class="m-seg" role="tablist" aria-label="Gráfico exibido"><button type="button" role="tab" class="on" aria-selected="true" data-mchart="0">Receitas x despesas</button><button type="button" role="tab" aria-selected="false" data-mchart="1">Categorias</button></div>
-    <div class="grid dash-row dash-row-2-1"><div class="card"><div class="card-head"><div><h3>Receitas x despesas</h3><span>Últimos 6 meses</span></div><button class="secondary-btn compact" data-go="relatorios">Relatórios</button></div><div class="chart-wrap"><canvas id="lineChart" aria-label="Gráfico de receitas e despesas dos últimos 6 meses" role="img"></canvas></div></div>
-    <div class="card"><div class="card-head"><div><h3>Gastos por categoria</h3><span>${monthLabel}</span></div><button class="secondary-btn compact" data-go="orcamento">Orçamento</button></div><div class="category-pie-layout"><div class="category-pie"><canvas id="donutChart" role="img" aria-label="Gastos por categoria"></canvas></div><div class="legend">${catSpend.length?catSpend.slice(0,6).map((b,i)=>`<button class="legend-row dashboard-category-hover" data-category="${escapeHTML(b[0])}"><i class="dot" style="background:${PALETTE[i%PALETTE.length]}"></i><span>${escapeHTML(b[0])}</span><strong>${money(b[1])}</strong></button>`).join(''):'<p class="muted">Nenhuma despesa neste mês.</p>'}</div></div></div></div>
+    <div class="vx-row is-21"><section class="vx-cd vx-chart"><div class="vx-h"><div><h3>Receitas e despesas</h3><span>Últimos 6 meses</span></div><div class="vx-r"><span class="vx-leg"><i style="background:#3A5BEA"></i>Receitas</span><span class="vx-leg"><i style="background:#E8559F"></i>Despesas</span><button class="vx-lk" data-go="relatorios">Relatórios</button></div></div><div class="vx-canvas"><canvas id="lineChart" role="img" aria-label="Receitas e despesas dos últimos 6 meses"></canvas></div></section>${homeUpcoming()}</div>
+    ${blackStrip()}
     ${aiInsightStrip()}
-    <div class="card distribution-card"><div class="card-head"><div><h3>Distribuição da renda</h3><span>Planejado x realizado sobre ${money(income)} de renda</span></div><button class="secondary-btn compact" data-go="configuracoes">Ajustar</button></div><div class="distribution-dashboard">${distPlan.map(d=>{const planned=income*d.percent/100,actual=distributionActual(d.id),pp=planned?actual/planned*100:0,delta=planned-actual;return `<div class="distribution-item"><div class="distribution-item-top"><span><i class="dot" style="background:${safeCss(d.color)}"></i>${escapeHTML(d.name)} <em>${d.percent}%</em></span><strong>${money(actual)}</strong></div><div class="progress-track"><div class="progress-bar" style="width:${Math.min(100,pp)}%;background:${safeCss(d.color)}"></div></div><small>Meta ${money(planned)} · <b class="${delta>=0?'positive':'negative'}">${delta>=0?'sobram':'excedeu'} ${money(Math.abs(delta))}</b></small></div>`}).join('')}</div></div>
-    <div class="grid dash-row dash-row-1-2">${dashboardCardDeck()}${dashboardCalendar()}${mobileUpcoming()}</div>
-    <div class="grid dash-row dash-row-1-1"><div class="card"><div class="card-head"><div><h3>Reserva de emergência</h3><span>${money(state.reserve?.current||0)} guardados${state.reserve?.target?` de ${money(state.reserve.target)}`:''}</span></div><button class="secondary-btn compact" data-go="reserva">Abrir</button></div><div class="chart-wrap"><canvas id="reserveChart" role="img" aria-label="Evolução da reserva de emergência"></canvas></div></div><div class="card"><div class="card-head"><div><h3>Metas</h3><span>${(state.goals||[]).length} objetivo(s)</span></div><button class="secondary-btn compact" data-go="metas">Ver metas</button></div><div class="dashboard-goals">${(state.goals||[]).slice(0,3).map(g=>goalRow(g)).join('')||`<div class="empty-state"><p>Nenhuma meta cadastrada.</p><button class="secondary-btn compact" data-go="metas">Criar meta</button></div>`}</div></div></div>
-    <div class="card table-card"><div class="card-head"><div><h3>Movimentações recentes</h3><span>${monthLabel}</span></div><button class="secondary-btn compact" data-go="movimentacoes">Ver todas</button></div>${recent.length?transactionsTable(recent)+mobileTxList(recent):'<div class="empty-state"><h3>Nenhuma movimentação ainda</h3><p>Use “Nova movimentação” para começar.</p></div>'}</div>
+    <div class="vx-row is-32"><section class="vx-cd">${homeHead('Gastos por categoria',capitalize(ml),'orcamento','Orçamento')}${cats.length?`<div class="vx-cats"><div class="category-pie vx-pie"><canvas id="donutChart" role="img" aria-label="Gastos por categoria"></canvas></div><div class="legend vx-legend">${cats.slice(0,6).map(([n,v],i)=>`<button class="legend-row dashboard-category-hover" data-category="${escapeHTML(n)}"><i class="dot" style="background:${PALETTE[i%PALETTE.length]}"></i><span>${escapeHTML(n)}</span><em>${pct.format(expenses?v/expenses*100:0)}%</em><strong>${money(v)}</strong></button>`).join('')}</div></div>`:'<p class="vx-empty">Nenhuma despesa neste mês.</p>'}</section>${homeDistribution(income)}</div>
+    <div class="vx-row is-23">${dashboardCardDeck()}${homeGoals()}</div>
+    <section class="vx-cd">${homeHead('Movimentações recentes','','movimentacoes','Ver todas')}${recent.length?homeTx(recent):'<p class="vx-empty">Nada lançado neste mês. Use “Nova movimentação” para começar.</p>'}</section>
   </section>`;
 }
-// ---------- Dashboard no celular: card principal, ações rápidas, próximos vencimentos e lista de movimentações ----------
-function mobileHero(income,expenses,result,aportes){
-  return `<section class="m-hero" aria-label="Resumo do mês"><div class="m-hero-top"><span>Saldo em contas</span><small>${state.accounts.length} ${state.accounts.length===1?'conta':'contas'}</small></div><div class="m-hero-bal">${money(accountBalance())}</div>
-  <div class="m-hero-stats"><div><small>${icon('income',{size:14})} Entradas</small><strong>${money(income)}</strong></div><div><small>${icon('expense',{size:14})} Saídas</small><strong>${money(expenses)}</strong></div></div>
-  <div class="m-hero-foot"><span>Resultado do mês <b>${result<0?'−':'+'}${money(Math.abs(result))}</b></span><span>Aportes <b>${money(aportes)}</b></span></div></section>
-  <nav class="m-quick" aria-label="Ações rápidas"><button type="button" data-quick="income">${icon('income',{size:20})}<span>Receita</span></button><button type="button" data-quick="expense">${icon('expense',{size:20})}<span>Despesa</span></button><button type="button" data-go="investimentos">${icon('invest',{size:20})}<span>Investir</span></button><button type="button" data-go="metas">${icon('target',{size:20})}<span>Metas</span></button></nav>`;
+// "Ainda dá para gastar": entradas menos saídas lançadas. Em mês passado vira "sobrou"; sem receita, orienta.
+function homeFree(){
+  const f=freeInfo();
+  if(!f.income&&!f.expenses)return '<div class="vx-spend"><div><small>Ainda dá para gastar</small><em>Lance sua receita do mês para calcular.</em></div></div>';
+  const month=monthLabelOf(state.selectedMonth,{month:'long'}),label=f.free<0?'Passou do que entrou em':f.isCurrent?'Ainda dá para gastar':'Sobrou no mês';
+  const foot=f.perDay>0?`${money(f.perDay)} por dia, por ${f.days} ${f.days===1?'dia':'dias'}`:f.free<0?`Entradas menos saídas de ${escapeHTML(month)}`:`Mês de ${escapeHTML(month)}`;
+  return `<div class="vx-spend">${ringSvg(f.income>0?f.used:100,66,8,f.income>0?`${Math.round(f.used)}%`:'!',f.free<0?'var(--vpk)':'var(--vac)')}<div><small>${label}</small><strong>${money(Math.abs(f.free))}</strong><em>${foot}</em></div></div>`;
 }
-function mobileUpcoming(){
-  const month=state.selectedMonth,days=new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),0).getDate(),today=new Date().toLocaleDateString('en-CA');
-  const subs=(state.subscriptions||[]).filter(s=>!String(s.status||'Ativa').toLowerCase().includes('cancel')&&s.dueDay).map(s=>({name:s.name,value:Number(s.monthly||0),date:`${month}-${String(Math.min(Number(s.dueDay),days)).padStart(2,'0')}`,category:'Assinatura'}));
-  const pend=monthTransactions(month).filter(t=>t.type==='expense'&&!txIsSettled(t)).map(t=>({id:t.id,name:t.name,value:Number(t.value||0),date:String(t.date).slice(0,10),category:t.category||'Despesa'}));
-  const list=pend.concat(subs.filter(s=>!pend.some(p=>p.name===s.name))).filter(x=>month!==today.slice(0,7)||x.date>=today).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,5);
-  const total=list.reduce((t,x)=>t+x.value,0);
-  return `<div class="card m-upcoming"><div class="card-head"><div><h3>Próximos vencimentos</h3><span>${list.length?`${money(total)} a pagar`:'Nada pendente neste mês'}</span></div><button class="secondary-btn compact" data-go="calendario">Calendário</button></div>${list.map(x=>{const d=new Date(x.date+'T12:00:00');return `<div class="m-up-row${x.id?' open-tx-details':''}"${x.id?` data-id="${x.id}" tabindex="0"`:''}><span class="m-up-day"><b>${d.getDate()}</b>${d.toLocaleDateString('pt-BR',{month:'short'}).replace('.','')}</span><span class="m-up-name"><strong>${escapeHTML(x.name)}</strong><small>${escapeHTML(x.category)}</small></span><span class="m-up-val">${money(x.value)}</span></div>`;}).join('')||'<p class="muted m-up-empty">Tudo em dia. 👌</p>'}</div>`;
+// Contas a pagar do mês: pendentes, faturas abertas e assinaturas. Compras no cartão entram só pela fatura.
+function upcomingItems(month=state.selectedMonth){
+  const days=new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),0).getDate(),today=new Date().toLocaleDateString('en-CA'),cur=today.slice(0,7);
+  const day=d=>`${month}-${String(Math.min(Math.max(1,Number(d)||1),days)).padStart(2,'0')}`;
+  const tx=monthTransactions(month).filter(t=>t.type==='expense');
+  const pend=tx.filter(t=>!txIsSettled(t)&&t.payment!=='cartao').map(t=>({id:t.id,name:t.name,value:Number(t.value||0),date:String(t.date).slice(0,10),sub:t.account||t.category||'Despesa'}));
+  const bills=(state.cards||[]).map(c=>({go:'cartoes',name:`Fatura ${c.name||c.bank||'do cartão'}`,value:cardInvoiceOpen(c,month),date:day(c.due||days),sub:'Cartão de crédito'})).filter(x=>x.value>0.005);
+  const names=new Set(tx.map(t=>String(t.name||'').trim().toLowerCase()));
+  const subs=(state.subscriptions||[]).filter(s=>String(s.status||'Ativa').toLowerCase()==='ativa'&&s.dueDay&&!names.has(String(s.name||'').trim().toLowerCase())).map(s=>({go:'assinaturas',name:s.name,value:Number(s.monthly||0),date:day(s.dueDay),sub:'Assinatura'})).filter(x=>month>cur||(month===cur&&x.date>=today));
+  return [...pend,...bills,...subs].map(x=>({...x,late:x.date<today})).sort((a,b)=>a.date.localeCompare(b.date));
 }
-function mobileTxList(items){
-  return `<div class="m-tx-list">${items.map(t=>{const inc=t.type==='income';return `<div class="m-tx-row open-tx-details" data-id="${t.id}" tabindex="0" role="button" aria-label="${escapeHTML(t.name)}"><span class="m-tx-ico ${inc?'is-income':'is-expense'}">${icon(inc?'income':'expense',{size:18})}</span><span class="m-tx-name"><strong>${escapeHTML(t.name)}</strong><small>${escapeHTML(t.category||'Sem categoria')} · ${new Date(t.date+'T12:00:00').toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})}${txIsSettled(t)?'':' · <em>pendente</em>'}</small></span><span class="m-tx-val ${inc?'pos':'neg'}">${inc?'+':'−'}${money(t.value)}</span></div>`;}).join('')}</div>`;
+function homeUpcoming(){
+  const list=upcomingItems(),sum=list.reduce((a,x)=>a+x.value,0);
+  const row=x=>{const d=new Date(x.date+'T12:00:00');return `<button class="vx-rw ${x.id?'open-tx-button':''}" ${x.id?`data-id="${x.id}"`:`data-go="${x.go}"`}><span class="vx-day ${x.late?'is-late':''}"><b>${d.getDate()}</b>${d.toLocaleDateString('pt-BR',{month:'short'}).replace('.','')}</span><span class="vx-nm"><strong>${escapeHTML(x.name)}</strong><small>${x.late?'Atrasada':escapeHTML(x.sub)}</small></span><b class="vx-v">${money(x.value)}</b></button>`;};
+  return `<section class="vx-cd">${homeHead('Próximos vencimentos',list.length?`${money(sum)} a pagar`:'Nada pendente neste mês','calendario','Calendário')}${list.slice(0,4).map(row).join('')||'<p class="vx-empty">Tudo em dia.</p>'}${list.length>4?`<p class="vx-more">E mais ${list.length-4} no calendário</p>`:''}</section>`;
+}
+const DIST_COLOR={fixed:'#3A5BEA',investment:'#0FA3B8',leisure:'#E8559F'};
+function homeDistribution(income){
+  return `<section class="vx-cd">${homeHead('Distribuição da renda','Planejado e realizado','distribuicao','Ajustar')}${distributionPlan().map(d=>{const plan=income*d.percent/100,used=distributionActual(d.id),left=plan-used,over=left<0;return `<div class="vx-dist"><div><span>${escapeHTML(d.name)} <em>${pct.format(d.percent)}%</em></span><strong>${money(used)}</strong></div><i class="vx-br"><b style="width:${plan>0?Math.min(100,used/plan*100):used>0?100:0}%;background:${over?'var(--vpk)':DIST_COLOR[d.id]||safeCss(d.color)}"></b></i><small>Meta ${money(plan)}, ${over?'<b>passou':'sobram'} ${money(Math.abs(left))}${over?'</b>':''}</small></div>`;}).join('')}</section>`;
+}
+function homeGoals(){
+  const cols=['#3A5BEA','#9A63EE','#E8559F','#F0A23A'],r=state.reserve||{},goals=state.goals||[];
+  const rows=[...(Number(r.target)>0||Number(r.current)>0?[{go:'reserva',name:'Reserva de emergência',cur:Number(r.current||0),tgt:Number(r.target||0),ic:'shield',c:'#0FA3B8'}]:[]),...goals.slice(0,4).map((g,i)=>({go:'metas',name:g.name,cur:Number(g.current||0),tgt:Number(g.target||0),ic:goalIcon(g),c:cols[i%cols.length]}))].slice(0,5);
+  return `<section class="vx-cd">${homeHead('Metas e reserva',`${goals.length} ${goals.length===1?'meta':'metas'}`,'metas','Ver metas')}${rows.map(g=>{const p=progress(g.cur,g.tgt);return `<button class="vx-rw" data-go="${g.go}">${ringSvg(p,48,5,icon(g.ic,{size:18}),g.c)}<span class="vx-nm"><strong>${escapeHTML(g.name)}</strong><small>${money(g.cur)}${g.tgt>0?` de ${money(g.tgt)}`:''}</small></span><b class="vx-v">${g.tgt>0?pct.format(p)+'%':''}</b></button>`;}).join('')||'<p class="vx-empty">Crie uma meta para acompanhar aqui.</p>'}</section>`;
+}
+function homeTx(items){
+  return items.map(t=>{const inc=t.type==='income',d=new Date(t.date+'T12:00:00').toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}),card=t.payment==='cartao'?(state.cards||[]).find(c=>String(c.id)===String(t.cardId)):null,src=card?`Cartão ${card.name||card.bank||''}`:t.account||'';return `<button class="vx-rw open-tx-button" data-id="${t.id}">${catTile(t)}<span class="vx-nm"><strong>${escapeHTML(t.name)}</strong><small>${escapeHTML(t.category||'Sem categoria')}<span class="vx-src">${src?', '+escapeHTML(src):''}</span><span class="vx-dm">, ${d}</span>${txIsSettled(t)?'':', pendente'}</small></span><span class="vx-date">${d}</span><b class="vx-v ${inc?'is-in':''}">${inc?'+ ':'− '}${money(t.value)}</b></button>`;}).join('');
+}
+// ---- Cartão Black: conquista desbloqueada com bons hábitos -----------------------------
+// Tudo é calculado com o que a pessoa já lança. Depois de desbloqueado (preferences.blackAt), não se perde mais.
+function blackSteps(){
+  const cur=new Date().toLocaleDateString('en-CA').slice(0,7),by=new Map();
+  for(const t of state.transactions||[]){
+    const m=String(t.date||'').slice(0,7);if(!/^\d{4}-\d{2}$/.test(m)||m>=cur||t.type==='card_payment'||t.legacyCardPayment)continue; // só meses já fechados
+    const x=by.get(m)||{inc:0,exp:0,save:0},v=Number(t.value||0);
+    if(t.type==='income')x.inc+=v;else if(t.type==='expense'){x.exp+=v;if(['reserve','investment'].includes(t.allocationType))x.save+=v;}
+    by.set(m,x);
+  }
+  const months=[...by.keys()].sort(),next=m=>{const d=new Date(Number(m.slice(0,4)),Number(m.slice(5,7)),1);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;};
+  let run=0,best=0,prev='';for(const m of months){const x=by.get(m),good=x.inc>0&&x.inc>=x.exp;run=good?(prev&&next(prev)===m?run+1:1):0;prev=m;best=Math.max(best,run);}
+  const saved=months.filter(m=>{const x=by.get(m);return x.inc>0&&x.save>=x.inc*.1;}).length;
+  const r=state.reserve||{},cover=Number(r.essential)>0?Number(r.current||0)/Number(r.essential):0,goals=(state.goals||[]).filter(g=>Number(g.target)>0&&Number(g.current)>=Number(g.target)).length;
+  const step=(ic,k,title,text,now,need,unit,go)=>({ic,k,title,text,now:Math.min(now,need),need,unit,go,done:now>=need});
+  return [
+    step('calendar','b','Constância','Registre sua vida financeira por 6 meses',months.length,6,'meses','movimentacoes'),
+    step('income','k','No azul','Feche 3 meses seguidos sem gastar mais do que ganhou',best,3,'meses','relatorios'),
+    step('invest','v','Pague-se primeiro','Guarde 10% da renda em 3 meses',saved,3,'meses','investimentos'),
+    step('shield','a','Protegido','Tenha reserva para 3 meses de despesas',Math.floor(cover*10)/10,3,'meses','reserva'),
+    step('target','p','Missão cumprida','Conclua uma meta',goals,1,'meta','metas')
+  ];
+}
+const isBlack=()=>!!state.preferences?.blackAt;
+function applyBlack(){const on=isBlack()&&state.preferences.blackTheme!==false&&state.theme==='dark';document.documentElement.toggleAttribute('data-black',on);}
+function blackCardHTML(open){
+  const since=open?new Date(state.preferences.blackAt).toLocaleDateString('pt-BR',{month:'2-digit',year:'2-digit'}):'';
+  return `<div class="bk-card ${open?'is-open':'is-locked'}" id="blackCard" role="img" aria-label="${open?'Seu cartão Black':'Cartão Black bloqueado'}"><div class="bk-top"><span class="bk-logo"><img src="/assets/images/logo-mark.png" alt="">Patrimônio 360</span><b>BLACK</b></div><span class="bk-chip"></span><div class="bk-foot"><div><small>Membro</small><strong>${escapeHTML(userName().toUpperCase())}</strong></div>${open?`<div><small>Desde</small><strong>${since}</strong></div>`:''}</div>${open?'':`<span class="bk-lock">${icon('lock',{size:30})}</span>`}</div>`;
+}
+function blackPage(){
+  const st=blackSteps(),done=st.filter(x=>x.done).length,ready=done===st.length,open=isBlack(),fmt=v=>pct.format(v);
+  return `<section class="page vx-home"><div class="page-header"><div><h2>Cartão Black</h2><p>${open?'Você desbloqueou. Ele é seu para sempre.':'Uma conquista para quem cuida bem do próprio dinheiro.'}</p></div></div>
+  <div class="vx-row bk-row"><section class="bk-stage">${blackCardHTML(open)}${open?`<label class="bk-theme"><span><strong>Visual Black</strong><small>Preto e grafite em todo o sistema, no tema escuro</small></span><input type="checkbox" id="blackTheme" ${state.preferences.blackTheme!==false?'checked':''}></label>`:`<button class="vx-bt is-primary bk-go" id="blackUnlock" ${ready?'':'disabled'}>${icon(ready?'crown':'lock',{size:18})}${ready?'Desbloquear meu Black':`Faltam ${st.length-done} de ${st.length} desafios`}</button>`}</section>
+  <section class="vx-cd">${homeHead('Desafios',`${done} de ${st.length} concluídos`)}${st.map(x=>`<button class="vx-rw" data-go="${x.go}">${ringSvg(x.now/x.need*100,48,5,icon(x.done?'check':x.ic,{size:18}),x.done?'var(--vok)':'var(--vac)')}<span class="vx-nm"><strong>${x.title}</strong><small>${x.text}</small></span><b class="vx-v">${x.done?'Feito':`${fmt(x.now)} de ${x.need}`}</b></button>`).join('')}</section></div>
+  <p class="vx-more bk-note">O Black é uma conquista dentro do aplicativo. Não é um cartão de crédito e não tem custo.</p></section>`;
+}
+function bindBlack(){
+  const c=$('#blackCard');if(!c)return;
+  if(c.classList.contains('is-open')&&matchMedia('(hover:hover) and (prefers-reduced-motion:no-preference)').matches){
+    c.onpointermove=e=>{const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;c.style.setProperty('--rx',`${(0.5-y)*12}deg`);c.style.setProperty('--ry',`${(x-0.5)*16}deg`);c.style.setProperty('--gx',`${x*100}%`);};
+    c.onpointerleave=()=>['--rx','--ry','--gx'].forEach(p=>c.style.removeProperty(p));
+  }
+  const u=$('#blackUnlock');if(u)u.onclick=()=>{if(!blackSteps().every(x=>x.done))return;state.preferences.blackAt=new Date().toISOString();state.theme='dark';document.documentElement.dataset.theme='dark';try{localStorage.setItem('pf-theme','dark');}catch{}applyBlack();save();render();$('#blackCard')?.classList.add('is-new');toast('Cartão Black desbloqueado. Parabéns!');};
+  const t=$('#blackTheme');if(t)t.onchange=()=>{state.preferences.blackTheme=t.checked;if(t.checked&&state.theme!=='dark'){state.theme='dark';document.documentElement.dataset.theme='dark';}applyBlack();save();render();};
+}
+// Convite no Início: some quando a pessoa ainda não começou a usar e vira selo depois de desbloquear.
+function blackStrip(){
+  if(!(state.transactions||[]).length)return '';
+  const st=blackSteps(),done=st.filter(x=>x.done).length,open=isBlack();
+  return `<button class="bk-strip" data-go="black"><span class="bk-mini" aria-hidden="true">${icon(open?'crown':'lock',{size:17})}</span><span class="vx-nm"><strong>${open?'Você é Black':done===st.length?'Seu cartão Black está pronto':'Desbloqueie o cartão Black'}</strong><small>${open?'Toque para ver o seu cartão':`${done} de ${st.length} desafios concluídos`}</small></span><i class="vx-br"><b style="width:${done/st.length*100}%"></b></i>${icon('chevronRight',{size:18})}</button>`;
+}
+// Tela "Mais" (celular): tudo o que não cabe na barra de baixo.
+function morePage(){
+  const n=(v,s,p)=>`${v} ${v===1?s:p}`,open=(state.cards||[]).filter(c=>cardInvoiceOpen(c)>0.005).length,subs=(state.subscriptions||[]).filter(s=>String(s.status||'Ativa').toLowerCase()==='ativa').length;
+  const g=its=>`<section class="vx-cd vx-list">${its.map(([p,i,l,d,k])=>`<button class="vx-rw" data-go="${p}"><span class="vx-tl ${k}">${icon(i,{size:20})}</span><span class="vx-nm"><strong>${l}</strong><small>${d}</small></span>${icon('chevronRight',{size:17})}</button>`).join('')}</section>`;
+  const avatar=safeImage(state.profilePhoto)?`<img src="${escapeHTML(state.profilePhoto)}" alt="">`:escapeHTML(userInitials());
+  return `<section class="page vx-home vx-morepage"><div class="page-header"><div><h2>Mais</h2></div></div>
+  <button class="vx-glass vx-me" data-go="configuracoes"><span class="avatar">${avatar}</span><span class="vx-nm"><strong>${escapeHTML(userName())}</strong><small>${licenseInfo?.lifetime?'Acesso vitalício':escapeHTML(currentUser?.email||'')}</small></span>${icon('settings',{size:21})}</button>
+  ${g([['contas','wallet','Contas bancárias',n((state.accounts||[]).length,'conta','contas'),'b'],['cartoes','card','Cartões de crédito',open?n(open,'fatura em aberto','faturas em aberto'):'Nenhuma fatura em aberto','p'],['metas','target','Metas',n((state.goals||[]).length,'meta','metas'),'v'],['reserva','shield','Reserva de emergência',`${money(state.reserve?.current||0)} guardados`,'k'],['investimentos','invest','Investimentos',n((state.investments||[]).length,'ativo','ativos'),'b']])}
+  ${g([['black','crown','Cartão Black',isBlack()?'Desbloqueado':`${blackSteps().filter(x=>x.done).length} de 5 desafios`,'n'],['assistente','sparkles','IA Financeira','Pergunte sobre seu dinheiro','v'],['assinaturas','repeat','Assinaturas',n(subs,'ativa','ativas'),'p'],['relatorios','report','Relatórios','Mês e últimos 12 meses','b'],['simuladores','calculator','Simuladores','Juros, metas e financiamento','k'],['dados','database','Seus dados','Backup e planilhas','n'],['configuracoes','settings','Ajustes','Tema, categorias e segurança','n']])}
+  <section class="vx-cd vx-list"><button class="vx-rw" id="logoutBtn"><span class="vx-tl p">${icon('logout',{size:20})}</span><span class="vx-nm"><strong>Sair da conta</strong></span></button></section></section>`;
 }
 // Guia de primeiros passos: aparece enquanto o usuário ainda não configurou o básico.
 function onboardingCard(){
@@ -315,7 +415,7 @@ function onboardingCard(){
   ];
   const done=steps.filter(s=>s[2]).length;
   if(done===steps.length)return '';
-  return `<div class="card onboarding-card"><div class="card-head"><div><h3>Primeiros passos</h3><span>${done} de ${steps.length} concluídos</span></div><button class="icon-btn" id="hideOnboarding" aria-label="Ocultar primeiros passos" title="Ocultar">×</button></div><div class="progress-track"><div class="progress-bar" style="width:${done/steps.length*100}%"></div></div><div class="onboarding-steps">${steps.map(([label,page,ok])=>`<button class="onboarding-step ${ok?'is-done':''}" ${ok?'disabled':''} data-onboard="${page}"><span aria-hidden="true">${ok?'✓':'○'}</span>${label}</button>`).join('')}</div></div>`;
+  return `<div class="vx-cd onboarding-card"><div class="card-head"><div><h3>Primeiros passos</h3><span>${done} de ${steps.length} concluídos</span></div><button class="icon-btn" id="hideOnboarding" aria-label="Ocultar primeiros passos" title="Ocultar">×</button></div><div class="progress-track"><div class="progress-bar" style="width:${done/steps.length*100}%"></div></div><div class="onboarding-steps">${steps.map(([label,page,ok])=>`<button class="onboarding-step ${ok?'is-done':''}" ${ok?'disabled':''} data-onboard="${page}"><span aria-hidden="true">${ok?'✓':'○'}</span>${label}</button>`).join('')}</div></div>`;
 }
 // Visual do cartão na proporção real (ISO/IEC 7810 ID-1: 85,6 × 53,98 mm).
 function creditCardHTML(c){
@@ -329,10 +429,10 @@ function cardSummary(c,month=state.selectedMonth){
 }
 function dashboardCardDeck(){
   const all=(state.cards||[]).slice();
-  if(!all.length)return `<div class="card dash-cards"><div class="card-head"><div><h3>Cartões de crédito</h3><span>Faturas e limites em um só lugar</span></div></div><div class="empty-state"><p>Nenhum cartão cadastrado.</p><button class="secondary-btn compact" data-go="cartoes">Adicionar cartão</button></div></div>`;
+  if(!all.length)return `<div class="vx-cd dash-cards"><div class="vx-h"><div><h3>Cartões de crédito</h3><span>Faturas e limites em um só lugar</span></div></div><div class="empty-state"><p>Nenhum cartão cadastrado.</p><button class="secondary-btn compact" data-go="cartoes">Adicionar cartão</button></div></div>`;
   const primary=String(state.preferences?.primaryCardId??all[0].id);
   const cards=all.sort((a,b)=>(String(b.id)===primary)-(String(a.id)===primary)),front=cards[0],s=cardSummary(front),stack=cards.slice(0,4);
-  return `<div class="card dash-cards"><div class="card-head"><div><h3>Cartões de crédito</h3><span>${cards.length} ${cards.length>1?'cartões':'cartão'} · ${escapeHTML(front.name||front.bank||'')}</span></div><button class="secondary-btn compact" data-go="cartoes">Ver cartões</button></div>
+  return `<div class="vx-cd dash-cards"><div class="vx-h"><div><h3>Cartões de crédito</h3><span>${cards.length} ${cards.length>1?'cartões':'cartão'} · ${escapeHTML(front.name||front.bank||'')}</span></div><button class="vx-lk" data-go="cartoes">Ver cartões</button></div>
   <div class="cc-deck" style="--n:${stack.length}" role="list" aria-label="Seus cartões">${stack.map((c,i)=>`<button class="cc-deck-item" role="listitem" data-card-id="${escapeHTML(c.id)}" style="--i:${i}" aria-label="${i?`Trazer ${escapeHTML(c.name||'cartão')} para a frente`:escapeHTML(c.name||'Cartão')}">${creditCardHTML(c)}</button>`).join('')}</div>
   ${stack.length>1?'<p class="cc-deck-hint">Toque em um cartão de trás para trazê-lo à frente</p>':''}
   <div class="cc-stats"><div><span>Fatura de ${escapeHTML(monthLabelOf(state.selectedMonth,{month:'long'}))}</span><strong>${money(s.inv)}</strong></div><div><span>Disponível</span><strong>${money(s.available)}</strong></div></div>
@@ -515,7 +615,7 @@ function settingsPage(){
   return `<section class="page settings-page"><div class="page-header"><div><h2>Configurações</h2><p>Personalize o sistema, suas preferências financeiras e a segurança da conta.</p></div></div><div class="settings-layout"><nav class="settings-nav" aria-label="Seções das configurações">${SETTINGS_SECTIONS.map(([k,l])=>`<button class="settings-nav-item ${k===settingsTab?'active':''}" data-section="${k}" ${k===settingsTab?'aria-current="true"':''}>${icon(k,{size:18})}<span>${l}</span></button>`).join('')}</nav><div class="settings-panels">
   ${section('user','Perfil','Como você aparece no sistema',`<div class="profile-photo-row"><div class="settings-avatar">${safeImage(state.profilePhoto)?`<img src="${escapeHTML(state.profilePhoto)}" alt="Foto de perfil">`:escapeHTML(userInitials())}</div><div class="profile-actions"><label class="secondary-btn compact photo-upload-btn">${icon('upload',{size:16})} Trocar foto<input id="profilePhotoInput" type="file" accept="image/png,image/jpeg,image/webp" hidden></label>${state.profilePhoto?'<button class="danger-btn compact" id="removeProfilePhoto">Remover</button>':''}</div></div>${row('Nome de exibição','Usado na saudação e nos cartões',`<form class="inline-form" id="displayNameForm"><input class="input" id="displayName" maxlength="60" value="${escapeHTML(userName())}" aria-label="Nome de exibição"><button class="secondary-btn compact">Salvar</button></form>`)}`)}
   ${section('palette','Aparência','Tema, tamanho do texto e privacidade',`${row('Tema','',seg('prefTheme',[['dark','Escuro'],['light','Claro']],state.theme))}${row('Tamanho do texto','Ajusta todas as letras do sistema',seg('prefTextScale',[['0.92','A−'],['1','Padrão'],['1.1','A+'],['1.2','A++']],pr.textScale||1))}${row('Ocultar valores agora','Esconde os valores em locais públicos',sw('prefHide',state.hideValues))}${row('Sempre abrir com valores ocultos','',sw('prefHideOnStart',pr.hideOnStart))}`)}
-  ${section('wallet','Preferências financeiras','Padrões usados em lançamentos e cálculos',`${row('Conta padrão','Pré-selecionada em novas movimentações',`<select class="select" id="defaultAccount"><option value="">Nenhuma</option>${state.accounts.map(a=>`<option ${pr.defaultAccount===a.name?'selected':''}>${escapeHTML(a.name)}</option>`).join('')}</select>`)}${row('Cartão principal','Aparece primeiro no dashboard',`<select class="select" id="primaryCard"><option value="">Automático</option>${state.cards.map(c=>`<option value="${escapeHTML(c.id)}" ${String(pr.primaryCardId)===String(c.id)?'selected':''}>${escapeHTML(c.name)}</option>`).join('')}</select>`)}${row('Página inicial','Abre ao entrar no sistema',`<select class="select" id="startPage">${nav.filter(n=>!['dados','configuracoes'].includes(n[0])).map(n=>`<option value="${n[0]}" ${(pr.startPage||'dashboard')===n[0]?'selected':''}>${n[2]}</option>`).join('')}</select>`)}${row('Taxa CDI anual (%)','Usada para atualizar CDBs pós-fixados',`<input class="input input-sm" id="cdiAnnual" type="number" min="0" max="50" step="0.05" value="${Number(pr.cdiAnnual||14.15)}">`)}${row('IPCA anual (%)','Estimativa usada para títulos IPCA +',`<input class="input input-sm" id="ipcaAnnual" type="number" min="0" max="50" step="0.05" value="${Number(pr.ipcaAnnual||4.5)}">`)}${row('Início da semana','',`<select class="select" id="weekStart"><option value="monday" ${pr.weekStart!=='sunday'?'selected':''}>Segunda-feira</option><option value="sunday" ${pr.weekStart==='sunday'?'selected':''}>Domingo</option></select>`)}`)}
+  ${section('wallet','Preferências financeiras','Padrões usados em lançamentos e cálculos',`${row('Conta padrão','Pré-selecionada em novas movimentações',`<select class="select" id="defaultAccount"><option value="">Nenhuma</option>${state.accounts.map(a=>`<option ${pr.defaultAccount===a.name?'selected':''}>${escapeHTML(a.name)}</option>`).join('')}</select>`)}${row('Cartão principal','Aparece primeiro no dashboard',`<select class="select" id="primaryCard"><option value="">Automático</option>${state.cards.map(c=>`<option value="${escapeHTML(c.id)}" ${String(pr.primaryCardId)===String(c.id)?'selected':''}>${escapeHTML(c.name)}</option>`).join('')}</select>`)}${row('Página inicial','Abre ao entrar no sistema',`<select class="select" id="startPage">${nav.filter(n=>!['dados','configuracoes','mais','black'].includes(n[0])).map(n=>`<option value="${n[0]}" ${(pr.startPage||'dashboard')===n[0]?'selected':''}>${n[2]}</option>`).join('')}</select>`)}${row('Taxa CDI anual (%)','Usada para atualizar CDBs pós-fixados',`<input class="input input-sm" id="cdiAnnual" type="number" min="0" max="50" step="0.05" value="${Number(pr.cdiAnnual||14.15)}">`)}${row('IPCA anual (%)','Estimativa usada para títulos IPCA +',`<input class="input input-sm" id="ipcaAnnual" type="number" min="0" max="50" step="0.05" value="${Number(pr.ipcaAnnual||4.5)}">`)}${row('Início da semana','',`<select class="select" id="weekStart"><option value="monday" ${pr.weekStart!=='sunday'?'selected':''}>Segunda-feira</option><option value="sunday" ${pr.weekStart==='sunday'?'selected':''}>Domingo</option></select>`)}`)}
   ${section('budget','Distribuição da renda','Quanto da renda vai para cada grupo. Define os limites de Investimentos e Lazer no orçamento.',`<div class="dist-editor">${[['fixed','Despesas fixas','#ff6670'],['investment','Investimentos','#4c96ff'],['leisure','Lazer','#9a6cff']].map(([k,l,c])=>`<label class="dist-row"><span><i class="dot" style="background:${c}"></i>${l}</span><input type="range" min="0" max="100" step="1" class="dist-range" data-key="${k}" value="${Number(d[k]||0)}" aria-label="${l}"><span class="percent-input"><input class="settings-dist-percent" data-key="${k}" type="number" min="0" max="100" value="${Number(d[k]||0)}" aria-label="${l} em porcentagem"><i>%</i></span></label>`).join('')}</div><div class="distribution-total ${distTotal===100?'':'is-off'}"><span>Total</span><strong id="settingsDistTotal">${distTotal}%</strong></div><div class="dist-presets"><button class="secondary-btn compact" data-preset="60,35,5">60/35/5</button><button class="secondary-btn compact" data-preset="50,20,30">50/20/30</button><button class="secondary-btn compact" data-preset="70,20,10">70/20/10</button></div>`,'settings-wide')}
   ${section('tag','Categorias','Usadas em movimentações, orçamento e relatórios',`<div class="category-admin">${cats.map(c=>`<div class="category-admin-row"><span class="badge ${c.kind==='Receita'?'green':c.kind==='Ambos'?'':'red'}">${escapeHTML(c.kind||'Despesa')}</span><strong>${escapeHTML(c.name)}</strong><small>${(state.transactions||[]).filter(t=>t.category===c.name).length} lançamento(s)</small><button class="icon-btn icon-sm cat-rename" data-name="${escapeHTML(c.name)}" aria-label="Renomear ${escapeHTML(c.name)}">${icon('edit',{size:16})}</button><button class="icon-btn icon-sm cat-delete" data-name="${escapeHTML(c.name)}" aria-label="Excluir ${escapeHTML(c.name)}">${icon('trash',{size:16})}</button></div>`).join('')||'<p class="muted">Nenhuma categoria criada.</p>'}</div><button class="secondary-btn compact" id="newCategory">${icon('plus',{size:16})} Nova categoria</button>`,'settings-wide')}
   ${section('bell','Avisos e comportamento','Central de compromissos e confirmações',`${row('Alertas de compromissos','Mostra o contador no sino',sw('notificationsPref',pr.notifications!==false))}${row('Antecedência dos avisos','Contas que vencem nos próximos…',seg('prefAlertDays',[['3','3 dias'],['7','7 dias'],['15','15 dias']],pr.alertDays||7))}${row('Confirmar antes de excluir','Evita exclusões acidentais',sw('confirmDelete',pr.confirmDelete!==false))}${row('Guia de primeiros passos','Mostra novamente no dashboard',`<button class="secondary-btn compact" id="showOnboarding">Mostrar</button>`)}`)}
@@ -530,7 +630,7 @@ function bindSettingsPage(){
   if(!$('.settings-page'))return;
   $$('.settings-nav-item').forEach(b=>b.onclick=()=>{settingsTab=b.dataset.section;$$('.settings-nav-item').forEach(x=>{const on=x===b;x.classList.toggle('active',on);on?x.setAttribute('aria-current','true'):x.removeAttribute('aria-current');});$$('.settings-panel').forEach(p=>p.hidden=p.dataset.panel!==settingsTab);if(settingsTab==='send')checkTelegramStatus();requestAnimationFrame(drawPageCharts);if(innerWidth<=960)b.scrollIntoView({inline:'center',block:'nearest',behavior:'smooth'});});
   const pr=state.preferences;
-  $$('[name=prefTheme]').forEach(r=>r.onchange=()=>{state.theme=r.value;document.documentElement.dataset.theme=state.theme;save();render();});
+  $$('[name=prefTheme]').forEach(r=>r.onchange=()=>{state.theme=r.value;document.documentElement.dataset.theme=state.theme;applyBlack();save();render();});
   $$('[name=prefTextScale]').forEach(r=>r.onchange=()=>{pr.textScale=Number(r.value);applyTextScale();save();render();});
   $$('[name=prefAlertDays]').forEach(r=>r.onchange=()=>{pr.alertDays=Number(r.value);save();render();});
   const on=(id,fn)=>{const el=$(id);if(el)el.onchange=()=>fn(el);};
@@ -1022,7 +1122,7 @@ function reserve(){
   const hist=(r.history||[]).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   return `<section class="page"><div class="page-header"><div><h2>Reserva de emergência</h2><p>Planeje aportes, confirme pagamentos e saque quando precisar.</p></div><div class="toolbar"><button class="secondary-btn" id="configureReserve">Configurar meta</button><button class="secondary-btn" id="withdrawReserve">Sacar da reserva</button><button class="primary-btn" id="addReserve">+ Registrar aporte</button></div></div>
   <div class="grid kpi-grid kpi-4">${kpi('Valor atual',reserveTotal,'Total efetivamente acumulado','positive')}${kpi('Meta total',Number(r.target||0),'Objetivo definido','positive')}${kpi('Cobertura atual',`${coverage.toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})} meses`,'de despesas essenciais','neutral','shield')}${kpi('Falta acumular',Math.max(0,Number(r.target||0)-reserveTotal),'Até atingir a meta','negative')}</div>
-  <div class="grid section-grid"><div class="card"><div class="card-head"><h3>Evolução da reserva</h3></div><div class="chart-wrap"><canvas id="reserveChart"></canvas></div></div><div class="card"><div class="card-head"><h3>Progresso</h3></div>${goalRow({name:'Reserva de emergência',current:reserveTotal,target:Number(r.target||0)||1,date:'Meta'})}<div class="result-box"><p>Despesa essencial mensal</p><strong>${money(Number(r.essential||0))}</strong><p>${coverage?pct.format(coverage)+' meses de cobertura':'Configure suas despesas essenciais.'}</p></div></div></div>
+  <div class="grid section-grid"><div class="card"><div class="card-head"><h3>Evolução da reserva</h3></div><div class="chart-wrap"><canvas id="reserveChart"></canvas></div></div><div class="card"><div class="card-head"><h3>Progresso</h3></div>${goalRow({name:'Reserva de emergência',current:reserveTotal,target:Number(r.target||0)||1})}<div class="result-box"><p>Despesa essencial mensal</p><strong>${money(Number(r.essential||0))}</strong><p>${coverage?pct.format(coverage)+' meses de cobertura':'Configure suas despesas essenciais.'}</p></div></div></div>
   <div class="card reserve-history-card"><div class="card-head"><div><h3>Movimentações da reserva</h3><span>Aportes planejados/confirmados e saques</span></div></div><div class="reserve-history-list">${hist.map(h=>`<div class="reserve-history-row ${h.kind==='withdrawal'?'reserve-withdrawal':''}"><div><strong>${h.kind==='withdrawal'?'Saque da reserva':'Aporte na reserva'}</strong><small>${new Date(h.date+'T12:00:00').toLocaleDateString('pt-BR')} · ${h.settled?'Confirmado':'Planejado'}</small></div><strong class="${h.kind==='withdrawal'?'negative':''}">${h.kind==='withdrawal'?'-':'+'}${money(h.value)}</strong><button type="button" class="danger-btn compact remove-reserve-entry" data-id="${h.id}" data-transaction-id="${h.transactionId??''}">Remover</button></div>`).join('')||'<div class="empty-state"><p>Nenhuma movimentação registrada.</p></div>'}</div></div></section>`;
 }
 
@@ -1188,9 +1288,11 @@ function render(){
  else if(state.page==='assistente') content=assistantPage();
  else if(state.page==='simuladores') content=simulators();
  else if(state.page==='dados') content=dataPage();
+ else if(state.page==='mais') content=morePage();
+ else if(state.page==='black') content=blackPage();
  else { state.page='dashboard'; content=dashboard(); }
  $('.cal-tooltip-floating')?.remove();$('#dashboardCategoryPopup')?.classList.remove('is-visible');
- $('#app').innerHTML=shell(content); const tabs=hubTabs(),ph0=$('.page > .page-header');if(tabs&&ph0)ph0.insertAdjacentHTML('beforebegin',tabs);const ph=$('.page > .page-header'),mn=monthNavigator();if(ph&&mn){ph.classList.add('has-period');const actions=ph.children.length>1?ph.lastElementChild:null;actions?actions.insertAdjacentHTML('beforebegin',mn):ph.insertAdjacentHTML('beforeend',mn);} bind(); syncBanner(); document.title=`${pageTitle()} · Patrimônio 360`; requestAnimationFrame(drawPageCharts);
+ $('#app').innerHTML=shell(content); placeHeader(); bind(); syncBanner(); document.title=`${pageTitle()} · Patrimônio 360`; requestAnimationFrame(drawPageCharts);
 }
 
 function openGoalModal(existingId=null){
@@ -1216,16 +1318,14 @@ function openGoalContributionModal(id){
   $('#goalContribForm',w).onsubmit=e=>{e.preventDefault();const f=new FormData(e.target),value=Number(f.get('value'));if(!(value>0))return toast('Informe um valor válido.');g.current=Number(g.current||0)+value;const account=f.get('account');if(account)state.transactions.unshift({id:newId(),name:`Aporte - ${g.name}`,type:'expense',value,date:f.get('date'),category:'Investimentos',account,status:'Paga',payment:'conta',allocationType:'investment',distributionType:'investment',goalId:g.id});syncDerived();save();closeModal(w);render();toast(g.current>=g.target?'Parabéns! Meta atingida.':'Aporte registrado na meta.');};
 }
 function bind(){
- $$('.nav-item,.bottom-nav-item[data-page]').forEach(b=>b.onclick=()=>{const next=b.dataset.page;window.P360MobileNavigation?.close();if(next===state.page)return;goTo(next);});
  $$('[data-go]').forEach(b=>b.onclick=()=>goTo(b.dataset.go));
  $$('[data-quick]').forEach(b=>b.onclick=()=>openTransactionModal({type:b.dataset.quick}));
- $$('.m-seg [data-mchart]').forEach(b=>b.onclick=()=>{const row=$('.dashboard-page .dash-row-2-1');if(!row)return;row.classList.toggle('show-1',b.dataset.mchart==='1');$$('.m-seg [data-mchart]').forEach(x=>{const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-selected',String(on));});requestAnimationFrame(()=>drawPageCharts());});
  const bn=$('#bottomNewTx');if(bn)bn.onclick=()=>openTransactionModal();
  $$('.month-step').forEach(b=>b.onclick=()=>{state.selectedMonth=shiftMonth(state.selectedMonth,Number(b.dataset.step));save();render();});
  const gm=$('#globalMonth');if(gm)gm.onchange=()=>{if(/^\d{4}-\d{2}$/.test(gm.value)){state.selectedMonth=gm.value;save();render();}};
  const ho=$('#hideOnboarding');if(ho)ho.onclick=()=>{state.preferences.hideOnboarding=true;save();render();};
  $$('[data-onboard]').forEach(b=>b.onclick=()=>{const p=b.dataset.onboard;if(p==='__tx')openTransactionModal();else goTo(p);});
- $('#themeBtn').onclick=()=>{state.theme=state.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=state.theme;try{localStorage.setItem('pf-theme',state.theme);}catch{}save();render()};
+ bindBlack();$('#themeBtn').onclick=()=>{state.theme=state.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=state.theme;applyBlack();try{localStorage.setItem('pf-theme',state.theme);}catch{}save();render()};
  $('#hideBtn').onclick=()=>{state.hideValues=!state.hideValues;save();render()};
 
  const lo=$('#logoutBtn'); if(lo) lo.onclick=()=>confirmLogout();
@@ -1949,8 +2049,8 @@ function openTransactionEditor(id){
 function monthsBack(n,end=state.selectedMonth){return Array.from({length:n},(_,i)=>shiftMonth(end,i-n+1));}
 const shortMonth=m=>monthLabelOf(m,{month:'short'}).replace('.','');
 function drawPageCharts(){observeCharts();
-  const lc=$('#lineChart');if(lc){const ms=monthsBack(6);lineChart(lc,{labels:ms.map(shortMonth),series:[{name:'Receitas',color:'#22c08a',values:ms.map(m=>total('income',m))},{name:'Despesas',color:'#ef5b6b',values:ms.map(m=>total('expense',m))}],area:true,empty:'Sem movimentações nos últimos meses'});}
-  const rl=$('#reportLineChart');if(rl){const ms=monthsBack(12);lineChart(rl,{labels:ms.map(shortMonth),series:[{name:'Receitas',color:'#22c08a',values:ms.map(m=>total('income',m))},{name:'Despesas',color:'#ef5b6b',values:ms.map(m=>total('expense',m))}]});}
+  const lc=$('#lineChart');if(lc){const ms=monthsBack(6);lineChart(lc,{labels:ms.map(shortMonth),series:[{name:'Receitas',color:'#3A5BEA',values:ms.map(m=>total('income',m))},{name:'Despesas',color:'#E8559F',values:ms.map(m=>total('expense',m))}],area:true,empty:'Sem movimentações nos últimos meses'});}
+  const rl=$('#reportLineChart');if(rl){const ms=monthsBack(12);lineChart(rl,{labels:ms.map(shortMonth),series:[{name:'Receitas',color:'#3A5BEA',values:ms.map(m=>total('income',m))},{name:'Despesas',color:'#E8559F',values:ms.map(m=>total('expense',m))}]});}
   const dc=$('#donutChart');if(dc){const items=categoryTotalsForMonth().slice(0,6).map(([label,value],i)=>({label,value,color:PALETTE[i%PALETTE.length]}));const segs=donutChart(dc,{items,centerLabel:'Gastos',tooltip:false});dc._dashboardSegments=segs.map(s=>({...s,category:s.label}));attachDashboardCategoryHover();}
   const rc=$('#reserveChart');if(rc){const ms=monthsBack(12,new Date().toLocaleDateString('en-CA').slice(0,7)),hist=(state.reserve?.history||[]).filter(h=>h.settled);let acc=hist.filter(h=>String(h.date).slice(0,7)<ms[0]).reduce((a,h)=>a+(h.kind==='withdrawal'?-1:1)*Math.abs(Number(h.value||0)),0);const values=ms.map(m=>{acc+=hist.filter(h=>String(h.date).slice(0,7)===m).reduce((a,h)=>a+(h.kind==='withdrawal'?-1:1)*Math.abs(Number(h.value||0)),0);return acc;});lineChart(rc,{labels:ms.map(shortMonth),series:[{name:'Reserva',color:'#4c8dff',values}],empty:'Nenhum aporte confirmado ainda'});}
   const sc=$('#subscriptionChart');if(sc){const subs=(state.subscriptions||[]).filter(s=>String(s.status||'Ativa').toLowerCase()==='ativa').sort((a,b)=>Number(b.monthly||0)-Number(a.monthly||0)).slice(0,8);barChart(sc,{labels:subs.map(s=>String(s.name).slice(0,12)),series:[{name:'Por mês',color:'#8b5cf6',values:subs.map(s=>Number(s.monthly||0))}],empty:'Nenhuma assinatura ativa'});}
@@ -2056,7 +2156,7 @@ function hydrate(data){
   state.sidebarCollapsed=false;
   if(state.preferences.hideOnStart)state.hideValues=true;
   applyTextScale();
-  document.documentElement.dataset.theme=state.theme||'dark';
+  document.documentElement.dataset.theme=state.theme||'dark';applyBlack();
 }
 function syncBanner(){
   const el=$('#syncBanner');if(!el)return;
@@ -2067,7 +2167,7 @@ function syncBanner(){
 // Navegação por hash: permite usar o botão "voltar" do navegador/celular e abrir links diretos.
 const validPages=()=>new Set(nav.map(n=>n[0]));
 // Relatórios, Simuladores e Controle de dados agora ficam dentro das Configurações.
-const SETTINGS_PAGES={relatorios:'report',simuladores:'calculator',dados:'database'};
+const SETTINGS_PAGES={relatorios:'report',simuladores:'calculator',dados:'database',distribuicao:'budget'};
 // Endereço limpo: /movimentacoes (links antigos com #/movimentacoes continuam funcionando).
 function routeOf(){let p='';try{p=decodeURIComponent(location.pathname).replace(/^\/+|\/+$/g,'');}catch{}if(/\.html?$/i.test(p))p='';if(!p){try{p=decodeURIComponent(location.hash.replace(/^#\/?/,''));}catch{}}return p;}
 function pageFromHash(){let p=routeOf();if(SETTINGS_PAGES[p]){settingsTab=SETTINGS_PAGES[p];p='configuracoes';}return validPages().has(p)?p:null;}
