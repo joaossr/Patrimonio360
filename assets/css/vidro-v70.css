@@ -285,8 +285,6 @@ html[data-theme] .modal :is(.tx-modes,.date-quick) .active{background:var(--vac)
 .bk-card{position:relative;isolation:isolate;overflow:hidden;width:min(100%,430px);aspect-ratio:1.586;padding:6% 6.5%;border-radius:22px;display:flex;flex-direction:column;justify-content:space-between;color:#f4f2ee;background:#0c0c10 url(/assets/images/cartao-black.webp) 50%/cover;border:1px solid rgba(255,255,255,.18);box-shadow:0 30px 60px rgba(0,0,0,.6),0 1px 0 rgba(255,255,255,.25) inset;transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .18s ease-out}
 .bk-card::after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;background:linear-gradient(105deg,transparent 38%,rgba(255,255,255,.2) 50%,transparent 62%) calc(100% - var(--gx,130%)) 0/260% 100% no-repeat;opacity:.75}
 .bk-top,.bk-foot{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;text-shadow:0 1px 6px rgba(0,0,0,.7)}
-.bk-logo{display:flex;align-items:center;gap:8px;font-weight:600;font-size:.95rem}
-.bk-logo img{width:26px;height:26px;object-fit:contain}
 .bk-top b{font-size:1.05rem;letter-spacing:.32em;font-weight:500;margin-right:-.32em}
 .bk-chip{width:46px;height:35px;border-radius:8px;background:linear-gradient(90deg,transparent 48%,rgba(0,0,0,.35) 49% 51%,transparent 52%),linear-gradient(transparent 32%,rgba(0,0,0,.35) 33% 35%,transparent 36% 64%,rgba(0,0,0,.35) 65% 67%,transparent 68%),linear-gradient(135deg,#efe6d6,#a8977a 55%,#e6d9c1)}
 .bk-foot small{display:block;font-size:.72rem;opacity:.8}

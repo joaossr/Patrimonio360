@@ -368,7 +368,7 @@ const isBlack=()=>!!state.preferences?.blackAt;
 function applyBlack(){const on=isBlack()&&state.preferences.blackTheme!==false&&state.theme==='dark';document.documentElement.toggleAttribute('data-black',on);}
 function blackCardHTML(open){
   const since=open?new Date(state.preferences.blackAt).toLocaleDateString('pt-BR',{month:'2-digit',year:'2-digit'}):'';
-  return `<div class="bk-card ${open?'is-open':'is-locked'}" id="blackCard" role="img" aria-label="${open?'Seu cartão Black':'Cartão Black bloqueado'}"><div class="bk-top"><span class="bk-logo"><img src="/assets/images/logo-mark.png" alt="">Patrimônio 360</span><b>BLACK</b></div><span class="bk-chip"></span><div class="bk-foot"><div><small>Membro</small><strong>${escapeHTML(userName().toUpperCase())}</strong></div>${open?`<div><small>Desde</small><strong>${since}</strong></div>`:''}</div>${open?'':`<span class="bk-lock">${icon('lock',{size:30})}</span>`}</div>`;
+  return `<div class="bk-card ${open?'is-open':'is-locked'}" id="blackCard" role="img" aria-label="${open?'Seu cartão Black':'Cartão Black bloqueado'}"><div class="bk-top"><b>BLACK</b></div><span class="bk-chip"></span><div class="bk-foot"><div><small>Membro</small><strong>${escapeHTML(userName().toUpperCase())}</strong></div>${open?`<div><small>Desde</small><strong>${since}</strong></div>`:''}</div>${open?'':`<span class="bk-lock">${icon('lock',{size:30})}</span>`}</div>`;
 }
 function blackPage(){
   const st=blackSteps(),done=st.filter(x=>x.done).length,ready=done===st.length,open=isBlack(),fmt=v=>pct.format(v);
