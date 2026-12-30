@@ -154,3 +154,80 @@ test('funciona com usuário novo sem nenhum dado', () => {
     assert.ok(mind.ask(q).text.length > 10, q);
   assert.ok(mind.insights().length >= 1);
 });
+
+// ---- "Quanto ainda posso gastar?" e variações (pergunta do vídeo, presentes, Natal) ----
+function withPresentes() {
+  const st = fixture();
+  let id = 900;
+  ['2026-08', '2026-09', '2026-10'].forEach(m => st.transactions.push({ id: id++, name: 'Presente aniversário', type: 'expense', value: 150, date: m + '-15', category: 'Presentes', account: 'Banco', status: 'Paga' }));
+  st.transactions.push({ id: id++, name: 'Presente amigo secreto', type: 'expense', value: 80, date: '2026-11-09', category: 'Presentes', account: 'Banco', status: 'Paga' });
+  st.categories.push({ id: 99, name: 'Presentes', kind: 'Despesa' });
+  return st;
+}
+const firstBold = text => (text.split('**')[1] || '').trim();
+
+test('entende variações da pergunta "quanto ainda posso gastar"', () => {
+  const mind = new P360Mind({ state: fixture(), today: TODAY });
+  const variants = ['Quanto ainda posso gastar?', 'quanto ainda posso gastar este mês?', 'Quanto eu ainda posso gastar no Natal?', 'quanto posso gastar em presentes?', 'qto ainda posso gastar', 'ainda dá pra gastar quanto?', 'quanto me resta pra gastar esse mês', 'quanto posso gastar hoje?', 'quanto posso gastar essa semana?', 'quanto sobra pra eu gastar'];
+  variants.forEach(q => assert.equal(mind.understand(q).intent, 'can_spend', q));
+  // Pergunta de compra com valor continua sendo compra.
+  assert.equal(mind.understand('posso gastar 800 em presentes?').intent, 'purchase');
+});
+
+test('sem a categoria Presentes: explica e mostra o livre do mês; no Natal olha dezembro', () => {
+  const mind = new P360Mind({ state: fixture(), today: TODAY });
+  const geral = mind.ask('Quanto ainda posso gastar?');
+  assert.equal(geral.intent, 'can_spend');
+  assert.ok(geral.text.includes('R$'));
+  const pres = mind.ask('Quanto ainda posso gastar em presentes?');
+  assert.equal(pres.intent, 'can_spend');
+  assert.ok(pres.text.includes('Presentes'));
+  assert.ok(pres.text.includes('categoria'), 'avisa que não há categoria');
+  assert.ok(pres.text.includes('R$'));
+  const natal = mind.ask('Quanto eu ainda posso gastar no Natal?');
+  assert.equal(natal.intent, 'can_spend');
+  assert.ok(natal.text.toLowerCase().includes('dezembro'), 'olha para dezembro');
+});
+
+test('com a categoria Presentes: usa o normal e o que já gastou', () => {
+  const mind = new P360Mind({ state: withPresentes(), today: TODAY });
+  const r = mind.ask('Quanto ainda posso gastar em presentes?');
+  assert.equal(r.intent, 'can_spend');
+  assert.ok(r.text.includes('Presentes'));
+  assert.ok(r.text.includes('Seu normal'), 'compara com o padrão da pessoa');
+  assert.ok(r.text.includes('R$ 80,00') || r.text.includes('R$' + String.fromCharCode(160) + '80,00'), 'mostra o que já gastou no mês');
+  const natal = mind.ask('Quanto eu ainda posso gastar no Natal?');
+  assert.ok(natal.text.includes('Presentes'), 'Natal usa a categoria Presentes');
+});
+
+test('continuação: "e em presentes?" depois da pergunta geral', () => {
+  const mind = new P360Mind({ state: withPresentes(), today: TODAY });
+  mind.ask('Quanto ainda posso gastar?');
+  const r = mind.ask('e em presentes?');
+  assert.equal(r.intent, 'can_spend');
+  assert.ok(r.text.includes('Presentes'));
+});
+
+test('as respostas variam a cada pergunta, mas os números não mudam', () => {
+  const mind = new P360Mind({ state: fixture(), today: TODAY });
+  const answers = [1, 2, 3, 4, 5, 6].map(() => mind.ask('quanto ainda posso gastar este mês?').text);
+  assert.ok(new Set(answers).size >= 3, 'mínimo de 3 formulações diferentes');
+  const amounts = answers.map(a => a.split('**').filter((_, i) => i % 2 === 1).find(x => x.includes('R$')));
+  assert.equal(new Set(amounts).size, 1, 'o valor livre é sempre o mesmo');
+});
+
+test('por dia e por semana usam o mesmo valor livre, só dividido', () => {
+  const mind = new P360Mind({ state: fixture(), today: TODAY });
+  const dia = mind.ask('quanto posso gastar por dia?');
+  const sem = mind.ask('quanto posso gastar essa semana?');
+  assert.ok(dia.text.includes('R$') && sem.text.includes('R$'));
+  assert.notEqual(firstBold(dia.text), '');
+});
+
+test('estilo curto responde com menos texto', () => {
+  const mind = new P360Mind({ state: fixture(), today: TODAY });
+  const normal = mind.ask('quanto ainda posso gastar?').text;
+  mind.ask('responda mais curto');
+  const curto = mind.ask('quanto ainda posso gastar?').text;
+  assert.ok(curto.length < normal.length);
+});

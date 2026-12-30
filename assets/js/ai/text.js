@@ -115,6 +115,49 @@ export function extractMonth(text, baseMonth) {
   return null;
 }
 
+// ---- Temas do dia a dia ("presentes", "natal", "mercado"...) ------------------------------
+// Cada tema tem palavras que o usuário usa e pistas para achar a categoria dele com outro nome
+// (quem tem "Presentes" ou "Natal" no cadastro; quem usa "Alimentação" para mercado e restaurante).
+export const TOPICS = [
+  { key: 'presentes', label: 'Presentes', words: ['presente', 'presentes', 'natal', 'natalino', 'amigo secreto', 'aniversario', 'lembrancinha', 'lembrancinhas'], hints: ['present', 'natal'] },
+  { key: 'viagem', label: 'Viagem', words: ['viagem', 'viagens', 'viajar', 'ferias', 'passagem', 'passagens', 'hotel', 'hospedagem', 'passeio'], hints: ['viag', 'ferias', 'turismo'] },
+  { key: 'alimentacao', label: 'Alimentação', words: ['mercado', 'supermercado', 'feira', 'comida', 'comer', 'restaurante', 'restaurantes', 'lanche', 'ifood', 'delivery', 'almoco', 'jantar', 'padaria', 'cafe'], hints: ['aliment', 'mercado', 'restaur', 'comida'] },
+  { key: 'transporte', label: 'Transporte', words: ['uber', 'gasolina', 'combustivel', 'onibus', 'estacionamento', 'pedagio', 'carro', 'moto'], hints: ['transp', 'combust', 'carro', 'veicul'] },
+  { key: 'saude', label: 'Saúde', words: ['farmacia', 'remedio', 'remedios', 'medico', 'consulta', 'dentista', 'exame', 'exames'], hints: ['saude', 'farmac', 'medic'] },
+  { key: 'lazer', label: 'Lazer', words: ['lazer', 'cinema', 'show', 'shows', 'bar', 'balada', 'festa', 'diversao', 'jogos'], hints: ['lazer', 'diver', 'entreten'] },
+  { key: 'roupas', label: 'Roupas', words: ['roupa', 'roupas', 'tenis', 'sapato', 'sapatos', 'vestuario', 'moda'], hints: ['roupa', 'vestu', 'compras'] },
+  { key: 'casa', label: 'Casa', words: ['reforma', 'moveis', 'decoracao', 'eletrodomestico', 'eletrodomesticos'], hints: ['casa', 'moradia', 'reforma'] },
+  { key: 'educacao', label: 'Educação', words: ['curso', 'cursos', 'faculdade', 'escola', 'livro', 'livros', 'mensalidade'], hints: ['educ', 'curso', 'estudo'] },
+  { key: 'assinaturas', label: 'Assinaturas', words: ['assinatura', 'assinaturas', 'streaming', 'netflix', 'spotify'], hints: ['assinat', 'stream'] },
+  { key: 'pets', label: 'Pets', words: ['pet', 'pets', 'cachorro', 'gato', 'veterinario', 'racao'], hints: ['pet', 'animal'] },
+  { key: 'beleza', label: 'Beleza', words: ['salao', 'cabelo', 'barbearia', 'beleza', 'estetica', 'manicure'], hints: ['beleza', 'cuidad', 'estet'] }
+];
+const NOT_A_TOPIC = new Set('mes dia dias semana semanas hoje agora total tudo um uma algo geral maximo mais ano anos fim resto ainda este esse neste nesse proximo passado jan fev mar abr mai jun jul ago set out nov dez janeiro fevereiro marco abril maio junho julho agosto setembro outubro novembro dezembro'.split(' '));
+
+// Tema citado na frase. `category` é a categoria do usuário que corresponde ao tema (ou null se ele não tiver uma).
+export function extractTopic(text, categories = []) {
+  const t = ' ' + normalize(text) + ' ';
+  const natal = /\b(natal|natalino|natalina)\b/.test(t);
+  let found = TOPICS.find(tp => tp.words.some(w => t.includes(' ' + w + ' ')));
+  if (!found) {
+    // Tema desconhecido: "posso gastar em <palavra>" (ex.: "em bicicleta", "com festa").
+    const m = t.match(/\b(?:gastar|gasto|gastos|gastei)\s+(?:ainda\s+|mais\s+)?(?:em|com|no|na|nos|nas|de|para|pra)\s+(?:o\s+|a\s+|os\s+|as\s+|um\s+|uma\s+)?([a-z]{4,})/);
+    if (m && !NOT_A_TOPIC.has(m[1])) found = { key: null, label: m[1].charAt(0).toUpperCase() + m[1].slice(1), words: [m[1]], hints: [m[1].slice(0, 5)] };
+  }
+  if (!found) return null;
+  const norm = categories.map(c => ({ c, n: normalize(c) }));
+  const hit = norm.find(x => x.n === normalize(found.label)) || norm.find(x => found.hints.some(h => x.n.includes(h)));
+  return { key: found.key, label: found.label, category: hit ? hit.c : null, event: natal ? 'natal' : null };
+}
+
+// Período pedido: "hoje" e "por dia" viram 'dia'; "essa semana" vira 'semana'.
+export function extractPeriod(text) {
+  const t = normalize(text);
+  if (/\b(hoje|por dia|diari[oa]s?|cada dia|todo dia)\b/.test(t)) return 'dia';
+  if (/\b(semana|semanal|por semana)\b/.test(t)) return 'semana';
+  return null;
+}
+
 // Encontra uma categoria do usuário citada na frase (aceita singular/plural e apelidos aprendidos).
 export function extractCategory(text, categories = [], aliases = {}) {
   const t = ' ' + normalize(text) + ' ';
@@ -130,7 +173,8 @@ export function extractCategory(text, categories = [], aliases = {}) {
     const parts = n.split(' ').filter(p => p.length > 3);
     if (parts.length && parts.every(p => t.includes(' ' + stem(p)))) best = best || cat;
   }
-  return best;
+  // Sem citação direta: usa o tema da frase ("mercado" -> Alimentação, "natal" -> Presentes), se o usuário tiver essa categoria.
+  return best || extractTopic(text, categories)?.category || null;
 }
 
 export function similarity(a, b) {

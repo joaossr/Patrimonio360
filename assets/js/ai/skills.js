@@ -16,6 +16,104 @@ function learnedNote(ctx) {
   return '';
 }
 
+// ---- "Quanto ainda posso gastar?" e variações -----------------------------------
+// Entende o mês todo, por dia/semana, por categoria ("em presentes") e por época ("no Natal").
+// Todos os números vêm dos dados do usuário; o que for sugestão aparece como sugestão.
+const NL = String.fromCharCode(10);
+const joinLines = (...parts) => parts.flat(2).filter(x => x !== undefined && x !== null && x !== false).join(NL);
+// Varia a frase a cada pergunta (o contador de perguntas muda a escolha), sem perder a precisão.
+const vary = (list, ctx, salt = 0) => list[Math.abs((ctx.seed || 0) + salt) % list.length];
+
+function spendBase(ctx, month) {
+  const snap = month === ctx.month ? ctx.snap : ctx.snapOf(month);
+  const f = forecastMonth(ctx.state, ctx.pm, snap, ctx.today);
+  const goalSave = ctx.memory.facts?.monthlySaving || 0;
+  const free = f.projectedIncome - f.projectedExpenses - goalSave;
+  const days = Math.max(1, f.daysInMonth - f.elapsed);
+  return { month, snap, f, goalSave, free, shown: Math.max(0, free), days };
+}
+
+const NO_INCOME = 'Ainda não vejo receitas neste mês nem no seu histórico. Registre sua renda (ou me diga, por exemplo, "minha renda é 4000") para eu calcular quanto você pode gastar.';
+
+function stillToCome(base) {
+  const extra = base.f.extra.slice(0, 3);
+  return extra.length ? `Ainda deve sair, pelo seu padrão: ${extra.map(l => `${l.category} (+${brl(l.projected - l.registered)})`).join(', ')}.` : '';
+}
+
+function spendGeneral(ctx, ent, base) {
+  const { f, free, shown, days, goalSave } = base, mName = monthName(base.month, { month: 'long' });
+  const perDay = f.remaining > 0 ? shown / days : 0;
+  let periodText = null;
+  if (ent.period === 'dia' && f.remaining > 0) periodText = vary([`Para hoje, isso dá uns **${brl(perDay)}**.`, `Se quiser dividir por dia, são **${brl(perDay)}** até o fim do mês.`, `Em média, **${brl(perDay)} por dia** daqui para frente.`], ctx, 1);
+  else if (ent.period === 'semana' && f.remaining > 0) periodText = vary([`Nesta semana, o equivalente é **${brl(perDay * Math.min(7, days))}**.`, `Dividindo por semana: cerca de **${brl(perDay * Math.min(7, days))}**.`], ctx, 1);
+  else if (f.remaining > 0) periodText = vary([`Isso dá cerca de **${brl(perDay)} por dia** nos próximos ${days} dias.`, `Dividindo pelos ${days} dias que faltam, são ~**${brl(perDay)} por dia**.`, `Por dia, fica em torno de **${brl(perDay)}** até o mês virar.`], ctx, 2);
+
+  if (free < 0) {
+    const head = vary([`Pelo seu padrão, ${mName} deve fechar **${brl(free)}** no vermelho, então o mais seguro é não gastar além do essencial.`, `Aqui o cuidado é outro: a previsão de ${mName} está em **${brl(free)}**. Vale segurar os gastos não essenciais.`, `Hoje não há folga: pelo seu ritmo, ${mName} fecha em **${brl(free)}**.`], ctx);
+    return joinLines(`### Quanto você ainda pode gastar`, head, ctx.style === 'curto' ? null : joinLines('', `• Receita prevista: ${brl(f.projectedIncome)}`, `• Despesas previstas: ${brl(f.projectedExpenses)}${goalSave ? ` + ${brl(goalSave)} que você quer guardar` : ''}`, stillToCome(base) ? `• ${stillToCome(base)}` : null), learnedNote(ctx) || null);
+  }
+  const head = vary([
+    `Você ainda pode gastar cerca de **${brl(shown)}** em ${mName}.`,
+    `Pelo que já foi lançado e pelo seu ritmo, sobram **${brl(shown)}** livres em ${mName}.`,
+    `Fazendo a conta do mês: dá para gastar até **${brl(shown)}** sem apertar o orçamento.`,
+    `Seu limite livre agora é de **${brl(shown)}**.`
+  ], ctx);
+  if (ctx.style === 'curto') return joinLines(`### Quanto você ainda pode gastar`, head, periodText);
+  const tail = vary([
+    'Esse valor já desconta seus gastos habituais que ainda devem acontecer: não é dinheiro "sobrando" de verdade até o mês acabar.',
+    'Já contei o que você costuma gastar até o fim do mês, então esse é o espaço real, e não o saldo da conta.',
+    'É uma estimativa feita com o seu histórico: se aparecer um gasto fora do normal, o valor encolhe.'
+  ], ctx, 3);
+  return joinLines(`### Quanto você ainda pode gastar`, head, periodText, '',
+    `• Receita prevista: ${brl(f.projectedIncome)}`, `• Despesas previstas: ${brl(f.projectedExpenses)}`, goalSave ? `• Reservado para guardar: ${brl(goalSave)}` : null,
+    stillToCome(base) ? `• ${stillToCome(base)}` : null, '', tail, learnedNote(ctx) || null);
+}
+
+// Pergunta sobre um tema: "em presentes", "no Natal", "com mercado", "em viagem".
+function spendTopic(ctx, ent, base) {
+  const tp = ent.topic || {}, cat = ent.category || tp.category || null, label = cat || tp.label || 'isso';
+  const { shown, snap } = base, mName = monthName(base.month, { month: 'long' });
+  const spent = cat ? (snap.byCategory[cat] || 0) : 0, st = cat ? ctx.pm.categories[cat] : null, lim = cat ? snap.limits[cat] : 0;
+  const out = [`### Quanto ainda pode gastar em ${label}`];
+
+  if (cat) {
+    const expectedMore = st && st.months >= 2 ? Math.max(0, st.typical - spent) : 0;
+    const roomByPattern = expectedMore + shown;
+    if (lim) {
+      const roomByLimit = lim - spent;
+      const cap = Math.max(0, Math.min(roomByLimit, roomByPattern));
+      out.push(vary([`Em **${cat}**, o seu teto agora é de **${brl(cap)}**.`, `Dá para gastar até **${brl(cap)}** em **${cat}** sem sair do planejado.`], ctx));
+      out.push('', `• Limite definido: ${brl(lim)} (já usou ${brl(spent)}, ${pct(lim ? spent / lim : 0)})`, roomByLimit < 0 ? `• Você já passou ${brl(-roomByLimit)} do limite.` : `• Restam ${brl(roomByLimit)} do limite`, `• Livre no mês todo: ${brl(shown)}${expectedMore ? ` (mais ~${brl(expectedMore)} de ${cat} que você costuma ter até o fim do mês)` : ''}`);
+    } else if (st && st.months >= 2) {
+      out.push(vary([`Em **${cat}** dá para gastar até **${brl(roomByPattern)}** sem sair do azul no mês.`, `O espaço para **${cat}** agora é de **${brl(roomByPattern)}**.`], ctx));
+      out.push('', `• Seu normal em ${cat}: ~${brl(st.typical)}/mês · já gastou ${brl(spent)} em ${mName}`, expectedMore ? `• Pelo seu padrão, ainda deve sair ~${brl(expectedMore)} (já contado nas previsões)` : '• Você já chegou ao seu normal nessa categoria', `• Acima do normal, só cabe o que está livre no mês: ${brl(shown)}`);
+    } else {
+      out.push(vary([`Ainda não tenho histórico de **${cat}** para saber o seu normal, mas já dá para dizer que o espaço livre do mês é **${brl(shown)}**.`, `Sem meses de histórico em **${cat}**, o que posso afirmar é que há **${brl(shown)}** livres no mês.`], ctx));
+      out.push('', `• Já gastou em ${cat} neste mês: ${brl(spent)}`);
+    }
+    if (base.free < 0) out.push('', '⚠️ Pelo seu padrão o mês deve fechar negativo: priorize o essencial antes de gastar mais nessa categoria.');
+  } else {
+    out.push(vary([
+      `Você ainda não tem uma categoria de **${label}**, então não sei quanto já foi com isso. O espaço livre do mês todo é de **${brl(shown)}**.`,
+      `Não encontrei **${label}** entre suas categorias. Olhando o mês inteiro, estão livres **${brl(shown)}**.`
+    ], ctx));
+    if (shown > 0) out.push('', `• Ideia (não é regra): separar 20% do livre para isso seria ${brl(shown * 0.2)}; 30%, ${brl(shown * 0.3)}.`);
+    out.push('• Para eu acompanhar de perto, crie a categoria e um limite em **Orçamento mensal**.');
+    if (base.free < 0) out.push('', '⚠️ Pelo seu padrão o mês deve fechar negativo: melhor segurar esse gasto.');
+  }
+
+  // Natal cai em dezembro: mostra também como dezembro deve ficar, pelo padrão do usuário.
+  if (tp.event === 'natal') {
+    const dec = `${ctx.today.getFullYear()}-12`;
+    if (base.month !== dec) {
+      const d = spendBase(ctx, dec);
+      if (d.f.projectedIncome) out.push('', `Natal é em dezembro: pelo seu padrão, dezembro deve ter **${brl(d.shown)}** livres, já com seus gastos habituais. Se você receber 13º salário, registre como receita para eu incluir.`);
+    }
+  }
+  if (ctx.style !== 'curto') out.push('', vary(['Isso é uma estimativa com base no seu histórico: eu não invento valores.', 'Os números vêm dos seus lançamentos; se algo estiver faltando, é só registrar que eu atualizo.'], ctx, 5));
+  return joinLines(out, learnedNote(ctx) || null);
+}
+
 export const SKILLS = {
   greeting(ctx) {
     const name = ctx.userName ? `, ${ctx.userName}` : '';
@@ -82,13 +180,12 @@ export const SKILLS = {
     return `### ${monthName(a, { month: 'long' })} x ${monthName(b, { month: 'long' })}\n• Despesas: ${brl(A.expenses)} vs ${brl(B.expenses)} (**${d >= 0 ? '+' : ''}${brl(d)}**${B.expenses ? `, ${d >= 0 ? '+' : ''}${pct(d / B.expenses)}` : ''})\n• Receitas: ${brl(A.income)} vs ${brl(B.income)}\n• Resultado: ${brl(A.result)} vs ${brl(B.result)}\n${cats.length ? `\nO que mais mudou:\n${cats.map(([c, v]) => `• ${c}: ${v > 0 ? '+' : ''}${brl(v)}`).join('\n')}` : ''}${ctx.pm.expense.trend > 30 ? `\n\nNos últimos meses seus gastos vêm **subindo** cerca de ${brl(ctx.pm.expense.trend)} por mês.` : ctx.pm.expense.trend < -30 ? `\n\nBoa notícia: seus gastos vêm **caindo** cerca de ${brl(-ctx.pm.expense.trend)} por mês.` : ''}`;
   },
 
-  can_spend(ctx) {
-    const { snap, pm } = ctx, f = forecastMonth(ctx.state, pm, snap, ctx.today);
-    const goalSave = ctx.memory.facts?.monthlySaving || 0;
-    const free = f.projectedIncome - f.projectedExpenses - goalSave;
-    const days = Math.max(1, f.daysInMonth - f.elapsed);
-    if (!f.projectedIncome) return 'Ainda não vejo receitas neste mês nem no seu histórico. Registre sua renda (ou me diga, por exemplo, "minha renda é 4000") para eu calcular quanto você pode gastar.';
-    return `### Quanto você ainda pode gastar\nConsiderando o que já está lançado e o que você costuma gastar até o fim do mês:\n• Receita prevista: ${brl(f.projectedIncome)}\n• Despesas previstas: ${brl(f.projectedExpenses)}${goalSave ? `\n• Reservado para guardar: ${brl(goalSave)}` : ''}\n• **Livre: ${brl(Math.max(0, free))}**${f.remaining > 0 ? ` → cerca de **${brl(Math.max(0, free) / days)} por dia** nos próximos ${days} dias` : ''}\n\n${free < 0 ? 'Pelo seu padrão, o mês deve fechar negativo. Evite gastos não essenciais.' : 'Esse valor já desconta seus gastos habituais que ainda devem acontecer — não é dinheiro "sobrando" de verdade até o mês acabar.'}${learnedNote(ctx)}`;
+  can_spend(ctx, ent = {}) {
+    const month = ent.month && ent.month >= ctx.month ? ent.month : ctx.month;
+    const base = spendBase(ctx, month);
+    if (!base.f.projectedIncome) return NO_INCOME;
+    if (ent.category || ent.topic) return spendTopic(ctx, ent, base);
+    return spendGeneral(ctx, ent, base);
   },
 
   forecast(ctx, ent) {

@@ -30,6 +30,15 @@ Por isso a IA é dividida em três camadas leves e explicáveis.
 
 A memória fica em `state.aiModel`, na conta do próprio usuário (Firestore), sincronizada entre aparelhos e com o bot do Telegram. Os dados de um usuário nunca treinam o modelo de outro. O usuário pode apagar a memória na página da IA.
 
+## "Quanto ainda posso gastar?" e variações
+
+A habilidade `can_spend` entende, além da pergunta geral, versões como "quanto ainda posso gastar este mês?", "quanto eu ainda posso gastar no Natal?", "quanto posso gastar em presentes?", "quanto posso gastar hoje / essa semana?" e a continuação "e em presentes?".
+
+- **Temas** (`TOPICS` em `text.js`): "presentes/natal", "mercado", "viagem", "uber/gasolina", "farmácia" etc. apontam para a categoria que o usuário tiver (Presentes, Alimentação, Transporte...). Se ele não tiver a categoria, a IA avisa, mostra o livre do mês e sugere criar a categoria e um limite.
+- **Natal** olha também dezembro, pelo padrão do usuário.
+- **Variação**: o texto muda a cada pergunta (o contador de perguntas escolhe a formulação), mas os números são sempre os mesmos: a IA não inventa valores.
+- Regras fortes em `engine.js` (`understand`) garantem a intenção certa mesmo com frases novas; o corpus ganhou ~100 frases.
+
 ## Testes
 
 ```bash

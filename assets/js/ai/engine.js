@@ -8,7 +8,7 @@
 //  3. Habilidades: análises determinísticas com os números reais — a IA nunca inventa valores.
 //  4. Memória: fatos que o usuário conta, frases ensinadas, feedback e preferências (state.aiModel).
 import { buildNLU, INTENT_LABELS, CORPUS } from './nlu.js';
-import { extractMoney, extractInstallments, extractMonth, extractCategory, extractMonthsSpan, normalize, words } from './text.js';
+import { extractMoney, extractInstallments, extractMonth, extractCategory, extractMonthsSpan, extractTopic, extractPeriod, normalize, words } from './text.js';
 import { trainPersonalModel, snapshot, suggestCategory, detectAnomalies, forecastMonth, healthScore, brl } from './personal-model.js';
 import { SKILLS, fallback } from './skills.js';
 
@@ -92,9 +92,10 @@ export class P360Mind {
 
   entities(text) {
     const cats = [...new Set([...(this.state.categories || []).map(c => c.name), ...Object.keys(this.pm.categories), 'Investimentos', 'Lazer'])];
+    const topic = extractTopic(text, cats);
     return {
       money: extractMoney(text), installments: extractInstallments(text), month: extractMonth(text, this.month),
-      monthsSpan: extractMonthsSpan(text), category: extractCategory(text, cats, this.memory.aliases)
+      monthsSpan: extractMonthsSpan(text), category: extractCategory(text, cats, this.memory.aliases), topic, period: extractPeriod(text)
     };
   }
 
@@ -106,12 +107,14 @@ export class P360Mind {
     let intent = top.intent, confidence = top.confidence, via = 'modelo';
     // Incerteza: pouca confiança, pouca margem para a 2ª opção ou quase nenhum termo conhecido.
     const ratio = guesses[1] ? top.confidence / Math.max(1e-9, guesses[1].confidence) : 99;
-    const uncertain = top.confidence < 0.25 || ratio < 4 || (top.known || 0) < 2;
+    const uncertain = top.confidence < 0.2 || ratio < 4 || (top.known || 0) < 2;
 
     // Respostas a uma pergunta minha ("qual o valor da compra?" -> "2000").
     if (this.session.awaiting && !ent.money && /^(rs\s*)?[\d.,]+\s*(mil|k)?$/.test(t)) ent.money = extractMoney('R$ ' + raw2money(t));
     if (/^(o+i+e*|ola+|opa+|e+ a+i+|salve|bom dia+|boa (tarde|noite)+)[!. ]*$/.test(t)) { intent = 'greeting'; confidence = 1; via = 'regra'; }
     else if (/^(minha renda e|minha renda eh|meu salario e|ganho \d|recebo \d|meu gasto essencial|quero guardar \d+\S* (por|todo) mes|vou guardar \d|minha prioridade|meu objetivo e|anota que|guarde que|lembre que)/.test(t)) { intent = 'set_fact'; confidence = 1; via = 'regra'; }
+    else if (!ent.money && (/\b(quanto|qto|qnto)\b.*\b(posso|podemos|da pra|da para|tenho pra|tenho para|ainda tenho|cabe)\b.*\b(gastar|usar|torrar)\b/.test(t) || /\b(quanto|qto|qnto)\b.*\b(resta|sobra|falta|sobrou)\b.*\b(gastar|pra gastar|para gastar)\b/.test(t) || /\bposso gastar quanto\b/.test(t) || /\bquanto (me )?(resta|sobra) (pra|para) (eu )?gastar\b/.test(t))) { intent = 'can_spend'; confidence = Math.max(confidence, 0.92); via = 'regra'; }
+    else if (!ent.money && ent.category && /\b(quanto|qto|qnto)\b.*\b(gastei|gastamos|gastou|gasto|foi|saiu|paguei)\b/.test(t) && !/\b(posso|podemos|ainda tenho)\b/.test(t)) { intent = 'spending_category'; confidence = Math.max(confidence, 0.9); via = 'regra'; }
     else if (this.session.awaiting === 'purchase' && ent.money) { intent = 'purchase'; confidence = 1; via = 'contexto'; ent.installments ||= this.session.last?.ent?.installments; }
     // Sinais fortes que corrigem o classificador.
     else if (ent.money && /\b(compr|gastar|parcel|vale a pena|cabe)/.test(t) && !/\b(juntar|guardar|poupar)\b/.test(t)) { intent = 'purchase'; confidence = Math.max(confidence, 0.9); via = 'regra'; }
@@ -122,8 +125,8 @@ export class P360Mind {
 
     // Continuação: "e no mês passado?", "e em 12x?", "e com transporte?"
     const short = words(text, { keepStop: true }).length <= 6;
-    const hasEntity = ent.money || ent.installments || ent.month || ent.category;
-    if (via === 'modelo' && this.session.last && short && hasEntity && (uncertain || /^e\b/.test(t))) {
+    const hasEntity = ent.money || ent.installments || ent.month || ent.category || ent.topic || ent.period;
+    if (via === 'modelo' && this.session.last && short && hasEntity && (/^e\b/.test(t) || (uncertain && !/\b(quanto|qto|qual|quais|onde|como|posso|vou|tenho|gastei|gasto)\b/.test(t)))) {
       const last = this.session.last;
       intent = ent.category && ['spending_top', 'compare', 'budget'].includes(last.intent) ? 'spending_category' : last.intent;
       Object.keys(last.ent || {}).forEach(k => { if (ent[k] == null) ent[k] = last.ent[k]; });
